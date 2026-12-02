@@ -1,1 +1,205 @@
 @import "tailwindcss";
+
+@theme {
+  --font-headline: "Playfair Display", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-label: "Space Grotesk", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #07080B;
+  --color-spotlight: #111520;
+  --color-carbon: #101218;
+  --color-graphite: #161922;
+  --color-well: #0A0C10;
+  --color-well-border: #242936;
+  --color-ivory: #F4F1EA;
+  --color-ash: #9CA3AF;
+  --color-muted-slate: #64748B;
+  --color-crimson: #E11D48;
+  --color-crimson-hover: #FB7185;
+  --color-crimson-deep: #9F1239;
+  --color-cyan: #38BDF8;
+  --color-emerald: #10B981;
+  --color-amber: #F59E0B;
+
+  --animate-marquee: marquee 38s linear infinite;
+  --animate-live-pulse: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-fade-up: fadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-down: slideDown 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-in-right: slideInRight 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-badge-pop: badgePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes livePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.65);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.16);
+    box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
+  }
+}
+
+@keyframes fadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slideDown {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slideInRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes badgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+  line-height: 1;
+  user-select: none;
+}
+
+.newsprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.ticker-track:hover .animate-marquee {
+  animation-play-state: paused;
+}
+
+@layer components {
+  .centered-card {
+    max-width: 420px;
+    margin: 5rem auto;
+    padding: 2rem;
+    background-color: var(--color-carbon);
+    color: var(--color-ivory);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .centered-card h1 {
+    font-family: var(--font-headline);
+    font-size: 1.875rem;
+    font-weight: 700;
+  }
+
+  .centered-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .centered-card label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    color: var(--color-ash);
+  }
+
+  .centered-card input {
+    background-color: var(--color-well);
+    color: var(--color-ivory);
+    border: 1px solid var(--color-well-border);
+    padding: 0.625rem 0.875rem;
+    outline: none;
+  }
+
+  .centered-card input:focus {
+    border-color: var(--color-crimson);
+  }
+
+  .centered-card button {
+    background-color: var(--color-crimson);
+    color: var(--color-ivory);
+    padding: 0.75rem 1.25rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+  }
+
+  .centered-card button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .centered-card [role="alert"] {
+    color: var(--color-crimson-hover);
+    font-size: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-live-pulse,
+  .animate-fade-up,
+  .animate-slide-down,
+  .animate-slide-in-right,
+  .animate-badge-pop {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
