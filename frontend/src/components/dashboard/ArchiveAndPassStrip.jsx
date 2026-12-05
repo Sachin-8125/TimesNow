@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { ARCHIVE_EDITIONS } from '../../data/dispatches';
+import { useMemo, useState } from 'react';
+import { getSentimentMeta } from '../../lib/newsApi';
 import {
   ArrowForwardIcon,
   CheckCircleIcon,
   ErrorIcon,
-  HistoryEduIcon,
+  GlobeIcon,
   SyncLockIcon,
   VerifiedUserIcon,
 } from './DashboardIcons';
@@ -25,16 +25,53 @@ function formatLastLogin(value) {
 
 export function ArchiveAndPassStrip({
   user,
+  dispatches = [],
+  selectedCountry = 'US',
+  isLoading = false,
   onOpenDispatch,
+  onSelectSection,
   onRefreshSession,
 }) {
-  const [selectedYear, setSelectedYear] = useState(ARCHIVE_EDITIONS[0].year);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [sessionStatus, setSessionStatus] = useState(null);
 
-  const selectedEdition =
-    ARCHIVE_EDITIONS.find((edition) => edition.year === selectedYear) ??
-    ARCHIVE_EDITIONS[0];
+  const digest = useMemo(() => {
+    const seen = new Set();
+    const unique = [];
+    for (const item of dispatches) {
+      if (!item?.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      unique.push(item);
+    }
+
+    const sentimentCounts = { Constructive: 0, Neutral: 0, Critical: 0 };
+    const deskMap = new Map();
+    const countrySet = new Set();
+
+    for (const item of unique) {
+      const { label } = getSentimentMeta(item);
+      sentimentCounts[label] = (sentimentCounts[label] || 0) + 1;
+
+      const deskName = item.section || 'Live Updates';
+      deskMap.set(deskName, (deskMap.get(deskName) || 0) + 1);
+
+      if (item.sourceCountry) {
+        countrySet.add(item.sourceCountry);
+      }
+    }
+
+    const topDesks = [...deskMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+
+    return {
+      total: unique.length,
+      countries: countrySet.size,
+      sentimentCounts,
+      topDesks,
+      highlights: unique.slice(0, 3),
+    };
+  }, [dispatches]);
 
   const subscriberName = user?.name?.trim() || 'Night Edition Subscriber';
   const subscriberEmail = user?.email?.trim() || 'Authenticated Press Pass';
@@ -69,89 +106,133 @@ export function ArchiveAndPassStrip({
 
   return (
     <section
-      id="archive-explorer"
-      aria-labelledby="archive-section-heading"
+      id="wire-digest"
+      aria-labelledby="wire-digest-heading"
       className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch pt-2"
     >
-      {/* Left 7 Columns — 1884–Present Digital Archive Explorer */}
+      {/* Left 7 Columns — Live WorldNewsAPI Edition Digest */}
       <div className="lg:col-span-7 bg-carbon border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08] mb-5">
             <div className="flex items-center gap-2.5">
-              <HistoryEduIcon className="w-[18px] h-[18px] text-amber" />
+              <GlobeIcon className="w-[18px] h-[18px] text-cyan" />
               <h2
-                id="archive-section-heading"
-                className="font-label text-[11px] font-bold uppercase tracking-[0.16em] text-amber"
+                id="wire-digest-heading"
+                className="font-label text-[11px] font-bold uppercase tracking-[0.16em] text-cyan"
               >
-                1884–Present Digital Archive
+                Live Wire Digest • {selectedCountry} Bureau
               </h2>
             </div>
             <span className="font-label text-[11px] font-medium uppercase tracking-[0.08em] text-ash">
-              142 Years Indexed
+              {digest.total} Live {digest.total === 1 ? 'Dispatch' : 'Dispatches'}
             </span>
           </div>
 
-          {/* Year Selector Timeline */}
-          <div
-            role="tablist"
-            aria-label="Historical broadsheet editions"
-            className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-6"
-          >
-            {ARCHIVE_EDITIONS.map((edition) => {
-              const isActive = edition.year === selectedEdition.year;
-              return (
-                <button
-                  key={edition.year}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setSelectedYear(edition.year)}
-                  className={`min-h-[44px] py-2.5 px-3 border font-headline text-[18px] font-extrabold tracking-tight transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
-                    isActive
-                      ? 'bg-graphite border-amber text-amber shadow-[0_0_20px_-8px_rgba(245,158,11,0.5)]'
-                      : 'bg-well border-white/[0.08] text-ash hover:text-ivory hover:border-white/25'
-                  }`}
-                >
-                  {edition.year}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Archival Front-Page Card */}
-          <div className="bg-well border border-white/[0.08] p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.12em] text-cyan">
-                {selectedEdition.volume}
-              </span>
-              <span className="font-label text-[11px] uppercase tracking-[0.1em] text-muted-slate">
-                {selectedEdition.dateline}
-              </span>
+          {isLoading && digest.total === 0 ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="h-20 bg-well" />
+                <div className="h-20 bg-well" />
+                <div className="h-20 bg-well" />
+              </div>
+              <div className="h-28 bg-well" />
+              <div className="h-28 bg-well" />
             </div>
-
-            <h3 className="font-headline text-[22px] sm:text-[26px] font-extrabold text-ivory leading-[1.2] mb-3">
-              {selectedEdition.headline}
-            </h3>
-
-            <p className="font-body text-[14px] sm:text-[15px] text-ash leading-relaxed mb-5">
-              {selectedEdition.synopsis}
-            </p>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/[0.06]">
-              <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-amber px-2.5 py-1 bg-amber/10 border border-amber/30">
-                {selectedEdition.desk}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => onOpenDispatch(selectedEdition.dispatch)}
-                className="min-h-[40px] inline-flex items-center gap-2 py-2 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-              >
-                <span>Inspect Archival Clipping</span>
-                <ArrowForwardIcon className="w-4 h-4" />
-              </button>
+          ) : digest.total === 0 ? (
+            <div className="bg-well border border-white/[0.08] p-6 text-center">
+              <p className="font-body text-[14px] text-ash leading-relaxed">
+                No live dispatches are currently loaded for the{' '}
+                <span className="text-ivory font-medium">{selectedCountry}</span>{' '}
+                bureau. Use <span className="text-cyan font-medium">Sync Wire</span>{' '}
+                above to pull the latest global reporting.
+              </p>
             </div>
-          </div>
+          ) : (
+            <>
+              {/* Live Sentiment & Coverage Telemetry */}
+              <div className="grid grid-cols-3 gap-3 mb-5">
+                <div className="bg-well border border-white/[0.08] p-3.5">
+                  <div className="font-headline text-[24px] font-extrabold text-emerald leading-none mb-1.5">
+                    {digest.sentimentCounts.Constructive}
+                  </div>
+                  <div className="font-label text-[10px] font-bold uppercase tracking-[0.1em] text-ash">
+                    Constructive
+                  </div>
+                </div>
+                <div className="bg-well border border-white/[0.08] p-3.5">
+                  <div className="font-headline text-[24px] font-extrabold text-ivory leading-none mb-1.5">
+                    {digest.sentimentCounts.Neutral}
+                  </div>
+                  <div className="font-label text-[10px] font-bold uppercase tracking-[0.1em] text-ash">
+                    Neutral Tone
+                  </div>
+                </div>
+                <div className="bg-well border border-white/[0.08] p-3.5">
+                  <div className="font-headline text-[24px] font-extrabold text-crimson-hover leading-none mb-1.5">
+                    {digest.sentimentCounts.Critical}
+                  </div>
+                  <div className="font-label text-[10px] font-bold uppercase tracking-[0.1em] text-ash">
+                    Critical Tone
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Desk Filters Derived From Live Feed */}
+              {digest.topDesks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 mb-5">
+                  <span className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-muted-slate mr-1">
+                    Active Desks:
+                  </span>
+                  {digest.topDesks.map(([deskName, count]) => (
+                    <button
+                      key={deskName}
+                      type="button"
+                      onClick={() => onSelectSection?.(deskName)}
+                      className="min-h-[34px] px-2.5 py-1 bg-well hover:bg-graphite border border-white/[0.08] hover:border-cyan/50 font-label text-[10px] font-bold uppercase tracking-[0.1em] text-ivory/90 hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                    >
+                      {deskName} ({count})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Top Live Wire Highlights */}
+              <div className="divide-y divide-white/[0.06] bg-well border border-white/[0.08] px-4 sm:px-5">
+                {digest.highlights.map((item) => (
+                  <div
+                    key={item.id}
+                    className="py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-cyan">
+                          {item.bureau}
+                        </span>
+                        <span aria-hidden="true" className="text-muted-slate text-[10px]">
+                          •
+                        </span>
+                        <span className="font-label text-[10px] uppercase tracking-[0.08em] text-ash">
+                          {item.timestamp}
+                        </span>
+                      </div>
+                      <h3 className="font-headline text-[16px] sm:text-[17px] font-bold text-ivory leading-snug line-clamp-1">
+                        {item.headline}
+                      </h3>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenDispatch(item)}
+                      className="min-h-[38px] shrink-0 inline-flex items-center gap-1.5 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                    >
+                      <span>Open</span>
+                      <ArrowForwardIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 

@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { GLOBAL_BUREAUS, MASTHEAD_SECTIONS } from '../data/deskConfig';
 import {
-  ALL_DISPATCH_LOOKUP,
-  BREAKING_WIRE_ITEMS,
-  DISPATCHES,
-  GLOBAL_BUREAUS,
-  LEAD_DISPATCH,
-  LIVE_NIGHT_WIRE,
-  MASTHEAD_SECTIONS,
-} from '../data/dispatches';
+  EDITION_BUREAUS,
+  fetchNewsFeed,
+  fetchTopNews,
+  getSentimentMeta,
+} from '../lib/newsApi';
 import { ArchiveAndPassStrip } from '../components/dashboard/ArchiveAndPassStrip';
 import {
   ArrowDownwardIcon,
@@ -18,26 +16,35 @@ import {
   BookmarkAddIcon,
   BookmarkIcon,
   CloseIcon,
+  ErrorIcon,
+  GlobeIcon,
   LogoutIcon,
   ManageSearchIcon,
   OpenInNewIcon,
   SearchIcon,
   SearchOffIcon,
+  SyncWireIcon,
 } from '../components/dashboard/DashboardIcons';
+import { DispatchImage } from '../components/dashboard/DispatchImage';
 import { ReadingRoomDrawer } from '../components/dashboard/ReadingRoomDrawer';
 
-const STORAGE_KEY = 'timesnow_saved_dossier_ids';
-const DEFAULT_SAVED_IDS = ['sovereign-yields', 'compute-antitrust'];
+const DOSSIER_STORAGE_KEY = 'timesnow_saved_dossier_v2';
 
-function loadSavedIds() {
+function loadSavedDossier() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SAVED_IDS;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_SAVED_IDS;
+    const rawV2 = window.localStorage.getItem(DOSSIER_STORAGE_KEY);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (item) => item && typeof item.id === 'string' && typeof item.headline === 'string',
+        );
+      }
+    }
   } catch {
-    return DEFAULT_SAVED_IDS;
+    // Ignore storage access errors in restricted contexts
   }
+  return [];
 }
 
 function formatUtcClock(date) {
@@ -59,6 +66,32 @@ function formatBureauHour(date, offsetHours) {
   });
 }
 
+function formatIsoUtcTime(isoString) {
+  if (!isoString) return null;
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${formatUtcClock(parsed)} UTC`;
+}
+
+function extractErrorMessage(error) {
+  const serverMsg = error?.response?.data?.message;
+  if (typeof serverMsg === 'string' && serverMsg.trim()) {
+    return serverMsg.trim();
+  }
+  if (typeof error?.message === 'string' && error.message.trim()) {
+    return error.message.trim();
+  }
+  return 'Live wire connection unavailable';
+}
+
+function isCanceledRequest(error) {
+  return (
+    error?.name === 'CanceledError' ||
+    error?.name === 'AbortError' ||
+    error?.code === 'ERR_CANCELED'
+  );
+}
+
 export default function Dashboard() {
   const { user, logout, refreshSession } = useAuth();
   const navigate = useNavigate();
@@ -67,12 +100,37 @@ export default function Dashboard() {
   const dispatchesGridRef = useRef(null);
 
   const [activeSection, setActiveSection] = useState('All Desks');
+  const [selectedCountry, setSelectedCountry] = useState('US');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [savedIds, setSavedIds] = useState(loadSavedIds);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [savedDossier, setSavedDossier] = useState(loadSavedDossier);
   const [activeDispatch, setActiveDispatch] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [forceRefreshState, setForceRefreshState] = useState({
+    topNonce: null,
+    feedKey: null,
+  });
+  const [dismissedErrorKey, setDismissedErrorKey] = useState(null);
+
+  const [topResult, setTopResult] = useState({
+    key: null,
+    lead: null,
+    wire: [],
+    breakingWire: [],
+    dispatches: [],
+    meta: null,
+    error: null,
+  });
+
+  const [feedResult, setFeedResult] = useState({
+    key: null,
+    dispatches: null,
+    meta: null,
+    error: null,
+  });
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -82,35 +140,186 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(savedIds));
+      window.localStorage.setItem(
+        DOSSIER_STORAGE_KEY,
+        JSON.stringify(savedDossier),
+      );
     } catch {
       // Ignore storage quota errors in restricted contexts
     }
-  }, [savedIds]);
+  }, [savedDossier]);
 
-  const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+  const topRequestKey = `${selectedCountry}::${refreshNonce}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const requestKey = topRequestKey;
+    const shouldRefresh = forceRefreshState.topNonce === refreshNonce;
+
+    fetchTopNews({
+      country: selectedCountry,
+      refresh: shouldRefresh,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        setTopResult({
+          key: requestKey,
+          lead: data?.lead || null,
+          wire: Array.isArray(data?.wire) ? data.wire : [],
+          breakingWire: Array.isArray(data?.breakingWire) ? data.breakingWire : [],
+          dispatches: Array.isArray(data?.dispatches) ? data.dispatches : [],
+          meta: data?.meta || null,
+          error: null,
+        });
+      })
+      .catch((error) => {
+        if (isCanceledRequest(error)) return;
+        setTopResult((prev) => ({
+          ...prev,
+          key: requestKey,
+          error: extractErrorMessage(error),
+        }));
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [selectedCountry, refreshNonce, forceRefreshState.topNonce, topRequestKey]);
+
+  const feedRequestKey =
+    activeSection === 'Saved Dossier'
+      ? 'saved-dossier'
+      : `${selectedCountry}::${activeSection}::${debouncedQuery}::${refreshNonce}`;
+
+  useEffect(() => {
+    if (activeSection === 'Saved Dossier') {
+      return undefined;
+    }
+
+    // Sequence feed fetch after top-news for this country/sync settles to avoid upstream 429 concurrency limits
+    if (topResult.key !== topRequestKey) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const requestKey = feedRequestKey;
+    const shouldRefresh = forceRefreshState.feedKey === feedRequestKey;
+
+    fetchNewsFeed({
+      section: activeSection,
+      q: debouncedQuery,
+      country: selectedCountry,
+      number: 12,
+      refresh: shouldRefresh,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        setFeedResult({
+          key: requestKey,
+          dispatches: Array.isArray(data?.dispatches) ? data.dispatches : [],
+          meta: data?.meta || null,
+          error: null,
+        });
+      })
+      .catch((error) => {
+        if (isCanceledRequest(error)) return;
+        setFeedResult((prev) => ({
+          ...prev,
+          key: requestKey,
+          error: extractErrorMessage(error),
+        }));
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    activeSection,
+    debouncedQuery,
+    selectedCountry,
+    refreshNonce,
+    forceRefreshState.feedKey,
+    feedRequestKey,
+    topResult.key,
+    topRequestKey,
+  ]);
+
+  const isLoadingTop = topResult.key !== topRequestKey;
+  const isLoadingFeed =
+    activeSection !== 'Saved Dossier' && feedResult.key !== feedRequestKey;
+  const isSyncing = isLoadingTop || isLoadingFeed;
+
+  const isWireOffline =
+    activeSection === 'Saved Dossier'
+      ? Boolean(topResult.error)
+      : Boolean(feedResult.error) ||
+        (Boolean(topResult.error) && !(feedResult.dispatches?.length > 0));
+
+  const heroLead = !topResult.error && topResult.lead ? topResult.lead : null;
+  const heroWire = !topResult.error ? topResult.wire : [];
+  const marqueeItems = !topResult.error ? topResult.breakingWire : [];
+
+  const savedSet = useMemo(
+    () => new Set(savedDossier.map((item) => item.id)),
+    [savedDossier],
+  );
+
+  const allDispatchLookup = useMemo(() => {
+    const map = {};
+    for (const item of savedDossier) {
+      if (item?.id) map[item.id] = item;
+    }
+    if (topResult.lead?.id) map[topResult.lead.id] = topResult.lead;
+    for (const item of topResult.dispatches) {
+      if (item?.id) map[item.id] = item;
+    }
+    if (Array.isArray(feedResult.dispatches)) {
+      for (const item of feedResult.dispatches) {
+        if (item?.id) map[item.id] = item;
+      }
+    }
+    return map;
+  }, [savedDossier, topResult, feedResult.dispatches]);
+
+  const liveDigestPool = useMemo(() => {
+    const items = [];
+    if (heroLead) items.push(heroLead);
+    if (!topResult.error) items.push(...topResult.dispatches);
+    if (!feedResult.error && Array.isArray(feedResult.dispatches)) {
+      items.push(...feedResult.dispatches);
+    }
+    return items;
+  }, [heroLead, topResult.error, topResult.dispatches, feedResult.error, feedResult.dispatches]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredDispatches = useMemo(() => {
     const isSavedView = activeSection === 'Saved Dossier';
-    const pool =
-      isSavedView || normalizedQuery.length > 0
-        ? [LEAD_DISPATCH, ...DISPATCHES]
-        : DISPATCHES;
+
+    let pool;
+    if (isSavedView) {
+      pool = savedDossier;
+    } else if (!feedResult.error && Array.isArray(feedResult.dispatches)) {
+      pool =
+        feedResult.dispatches.length > 0
+          ? feedResult.dispatches
+          : activeSection === 'All Desks' && !normalizedQuery
+            ? topResult.dispatches
+            : [];
+    } else {
+      pool = [];
+    }
 
     return pool.filter((item) => {
       if (isSavedView && !savedSet.has(item.id)) {
-        return false;
-      }
-
-      if (
-        !isSavedView &&
-        activeSection !== 'All Desks' &&
-        !item.sections?.includes(activeSection) &&
-        item.section !== activeSection
-      ) {
         return false;
       }
 
@@ -122,6 +331,7 @@ export default function Dashboard() {
         item.bureau,
         item.section,
         item.dateline,
+        item.sourceCountry,
         ...(item.keyPoints ?? []),
       ]
         .join(' ')
@@ -129,7 +339,15 @@ export default function Dashboard() {
 
       return haystack.includes(normalizedQuery);
     });
-  }, [activeSection, normalizedQuery, savedSet]);
+  }, [
+    activeSection,
+    feedResult.dispatches,
+    feedResult.error,
+    normalizedQuery,
+    savedDossier,
+    savedSet,
+    topResult.dispatches,
+  ]);
 
   const photoDispatches = useMemo(
     () => filteredDispatches.filter((item) => Boolean(item.image)),
@@ -140,6 +358,22 @@ export default function Dashboard() {
     () => filteredDispatches.filter((item) => !item.image),
     [filteredDispatches],
   );
+
+  const activeQuota = feedResult.meta?.quota || topResult.meta?.quota || null;
+  const activeFetchedAt =
+    feedResult.meta?.fetchedAt || topResult.meta?.fetchedAt || null;
+  const syncTimestampLabel =
+    formatIsoUtcTime(activeFetchedAt) || `${formatUtcClock(now)} UTC`;
+
+  const activeErrorMessage =
+    activeSection === 'Saved Dossier'
+      ? topResult.error
+      : feedResult.error || topResult.error || null;
+  const activeErrorKey = activeErrorMessage
+    ? `${selectedCountry}::${activeSection}::${activeErrorMessage}`
+    : null;
+  const showFallbackBanner =
+    Boolean(activeErrorMessage) && dismissedErrorKey !== activeErrorKey;
 
   const subscriberLabel =
     user?.name?.trim() || user?.email?.trim() || 'Subscriber Pass';
@@ -154,16 +388,25 @@ export default function Dashboard() {
     }
   }
 
-  function handleToggleSave(dispatchId) {
-    setSavedIds((prev) =>
-      prev.includes(dispatchId)
-        ? prev.filter((id) => id !== dispatchId)
-        : [...prev, dispatchId],
-    );
+  function handleToggleSave(dispatchOrId) {
+    const targetId =
+      typeof dispatchOrId === 'string' ? dispatchOrId : dispatchOrId?.id;
+    if (!targetId) return;
+
+    setSavedDossier((prev) => {
+      if (prev.some((item) => item.id === targetId)) {
+        return prev.filter((item) => item.id !== targetId);
+      }
+      const snapshot =
+        typeof dispatchOrId === 'object' && dispatchOrId?.headline
+          ? dispatchOrId
+          : allDispatchLookup[targetId];
+      return snapshot ? [snapshot, ...prev] : prev;
+    });
   }
 
   function handleOpenById(dispatchId) {
-    const found = ALL_DISPATCH_LOOKUP[dispatchId];
+    const found = allDispatchLookup[dispatchId];
     if (found) {
       setActiveDispatch(found);
     }
@@ -182,6 +425,27 @@ export default function Dashboard() {
   function handleResetFilters() {
     setActiveSection('All Desks');
     setSearchQuery('');
+    setDebouncedQuery('');
+  }
+
+  function handleSyncWire() {
+    const nextNonce = refreshNonce + 1;
+    setDismissedErrorKey(null);
+    setRefreshNonce(nextNonce);
+    setForceRefreshState({
+      topNonce: nextNonce,
+      feedKey:
+        activeSection === 'Saved Dossier'
+          ? null
+          : `${selectedCountry}::${activeSection}::${debouncedQuery}::${nextNonce}`,
+    });
+  }
+
+  function handleSelectCountry(code) {
+    if (code === selectedCountry) return;
+    setDismissedErrorKey(null);
+    setForceRefreshState({ topNonce: null, feedKey: null });
+    setSelectedCountry(code);
   }
 
   function scrollToElement(id) {
@@ -191,7 +455,8 @@ export default function Dashboard() {
     });
   }
 
-  const isLeadSaved = savedSet.has(LEAD_DISPATCH.id);
+  const isLeadSaved = heroLead ? savedSet.has(heroLead.id) : false;
+  const leadSentiment = heroLead ? getSentimentMeta(heroLead) : null;
   const hasActiveFilters =
     activeSection !== 'All Desks' || normalizedQuery.length > 0;
 
@@ -221,36 +486,46 @@ export default function Dashboard() {
               LIVE WIRE
             </span>
             <span className="hidden sm:inline-block bg-crimson text-ivory px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
-              Breaking News
+              {selectedCountry} Edition
             </span>
           </div>
 
           <div className="ticker-track relative flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]">
-            <div className="flex w-max animate-marquee items-center">
-              {[0, 1].map((copyIdx) => (
-                <div key={copyIdx} className="flex items-center shrink-0">
-                  {BREAKING_WIRE_ITEMS.map((item) => (
-                    <button
-                      key={`${copyIdx}-${item.dispatchId}`}
-                      type="button"
-                      onClick={() => handleOpenById(item.dispatchId)}
-                      className="inline-flex items-center gap-2.5 pr-10 whitespace-nowrap font-label text-[12px] tracking-[0.03em] text-ivory/90 hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-                    >
-                      <span className="text-crimson-hover font-bold uppercase tracking-[0.1em]">
-                        [{item.desk}]
-                      </span>
-                      <span>{item.headline}</span>
-                      <span
-                        aria-hidden="true"
-                        className="text-muted-slate pl-4"
+            {marqueeItems.length > 0 ? (
+              <div className="flex w-max animate-marquee items-center">
+                {[0, 1].map((copyIdx) => (
+                  <div key={copyIdx} className="flex items-center shrink-0">
+                    {marqueeItems.map((item) => (
+                      <button
+                        key={`${copyIdx}-${item.dispatchId}`}
+                        type="button"
+                        onClick={() => handleOpenById(item.dispatchId)}
+                        className="inline-flex items-center gap-2.5 pr-10 whitespace-nowrap font-label text-[12px] tracking-[0.03em] text-ivory/90 hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                       >
-                        ◆
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
+                        <span className="text-crimson-hover font-bold uppercase tracking-[0.1em]">
+                          [{item.desk}]
+                        </span>
+                        <span>{item.headline}</span>
+                        <span
+                          aria-hidden="true"
+                          className="text-muted-slate pl-4"
+                        >
+                          ◆
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-4 font-label text-[11px] uppercase tracking-[0.1em] text-ash">
+                <span className="truncate">
+                  {isLoadingTop
+                    ? 'Connecting to live WorldNewsAPI global wire...'
+                    : 'Live wire standby — click Sync Wire to fetch global headlines.'}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -277,7 +552,7 @@ export default function Dashboard() {
             </div>
 
             {/* Authenticated Utility Controls */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
+            <div className="flex flex-nowrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
               {/* Query Wire Search Toggle */}
               <button
                 type="button"
@@ -289,18 +564,19 @@ export default function Dashboard() {
                 aria-expanded={searchOpen}
                 aria-controls="masthead-search-drawer"
                 onClick={handleToggleSearch}
-                className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border font-label text-[11px] font-bold uppercase tracking-[0.12em] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                className={`min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 border font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   searchOpen || normalizedQuery
                     ? 'border-cyan/60 bg-cyan/10 text-cyan'
                     : 'border-white/15 bg-carbon text-ash hover:text-ivory hover:border-white/30'
                 }`}
               >
                 {searchOpen ? (
-                  <CloseIcon className="w-4 h-4" />
+                  <CloseIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 ) : (
-                  <SearchIcon className="w-4 h-4" />
+                  <SearchIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 )}
-                <span>Query Wire</span>
+                <span className="sm:hidden">Query</span>
+                <span className="hidden sm:inline">Query Wire</span>
               </button>
 
               {/* Saved Dossier Filter Toggle */}
@@ -316,7 +592,7 @@ export default function Dashboard() {
                     block: 'start',
                   });
                 }}
-                className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border font-label text-[11px] font-bold uppercase tracking-[0.12em] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                className={`min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 border font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   activeSection === 'Saved Dossier'
                     ? 'border-crimson/70 bg-crimson/15 text-ivory'
                     : 'border-white/15 bg-carbon text-ash hover:text-ivory hover:border-white/30'
@@ -324,9 +600,9 @@ export default function Dashboard() {
               >
                 <BookmarkIcon
                   filled={activeSection === 'Saved Dossier'}
-                  className="w-[15px] h-[15px] text-crimson-hover"
+                  className="w-[14px] h-[14px] sm:w-[15px] sm:h-[15px] text-crimson-hover"
                 />
-                <span>Saved ({savedIds.length})</span>
+                <span>Saved ({savedDossier.length})</span>
               </button>
 
               {/* Subscriber Press Pass Chip */}
@@ -350,9 +626,9 @@ export default function Dashboard() {
                 type="button"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 bg-carbon hover:bg-crimson/15 border border-white/15 hover:border-crimson/60 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-carbon hover:bg-crimson/15 border border-white/15 hover:border-crimson/60 font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
-                <LogoutIcon className="w-[15px] h-[15px] text-crimson-hover" />
+                <LogoutIcon className="w-[14px] h-[14px] sm:w-[15px] sm:h-[15px] text-crimson-hover" />
                 <span>{isLoggingOut ? 'Signing Out' : 'Log out'}</span>
               </button>
             </div>
@@ -376,10 +652,10 @@ export default function Dashboard() {
                   <input
                     ref={searchInputRef}
                     type="search"
-                    aria-label="Filter dispatches by headline, bureau, or topic"
+                    aria-label="Filter dispatches or query live global wire"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Filter live dispatches by keyword, bureau, or dateline..."
+                    placeholder="Search live WorldNewsAPI wire or filter loaded dispatches..."
                     className="w-full bg-well border border-well-border focus:border-cyan focus-visible:outline-none text-ivory placeholder:text-muted-slate font-body text-[14px] pl-11 pr-4 py-2.5 transition-colors"
                   />
                 </div>
@@ -389,13 +665,19 @@ export default function Dashboard() {
                     role="status"
                     className="font-label text-[11px] font-semibold uppercase tracking-[0.1em] text-cyan whitespace-nowrap"
                   >
-                    {filteredDispatches.length}{' '}
-                    {filteredDispatches.length === 1 ? 'Dispatch' : 'Dispatches'}
+                    {isLoadingFeed
+                      ? 'Querying Wire...'
+                      : `${filteredDispatches.length} ${
+                          filteredDispatches.length === 1 ? 'Dispatch' : 'Dispatches'
+                        }`}
                   </span>
                   {searchQuery && (
                     <button
                       type="button"
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setDebouncedQuery('');
+                      }}
                       className="min-h-[40px] px-3.5 py-2 bg-graphite hover:bg-white/10 border border-white/15 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                     >
                       Clear
@@ -417,7 +699,15 @@ export default function Dashboard() {
                 <button
                   key={section}
                   type="button"
-                  onClick={() => setActiveSection(section)}
+                  onClick={() => {
+                    setActiveSection(section);
+                    if (section === 'Saved Dossier') {
+                      dispatchesGridRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      });
+                    }
+                  }}
                   aria-current={isSelected ? 'page' : undefined}
                   className={`relative font-label text-[11px] font-bold uppercase tracking-[0.14em] whitespace-nowrap py-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[2px] after:w-full after:bg-cyan after:origin-left after:transition-transform after:duration-200 ${
                     isSelected
@@ -426,7 +716,7 @@ export default function Dashboard() {
                   }`}
                 >
                   {section === 'Saved Dossier'
-                    ? `Saved Dossier (${savedIds.length})`
+                    ? `Saved Dossier (${savedDossier.length})`
                     : section}
                 </button>
               );
@@ -436,119 +726,322 @@ export default function Dashboard() {
       </header>
 
       {/* 3. Main Broadsheet Command Desk */}
-      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8 space-y-10 lg:space-y-12">
+      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8 space-y-8 lg:space-y-10">
+        {/* Live Edition Control Strip */}
+        <section
+          aria-label="Edition bureau and live wire telemetry"
+          className="space-y-3"
+        >
+          <div className="bg-carbon/90 border border-white/[0.08] px-3.5 sm:px-5 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3">
+            {/* Edition Bureau Country Switcher */}
+            <div className="flex items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
+              <span className="inline-flex items-center gap-1.5 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-ash shrink-0">
+                <GlobeIcon className="w-3.5 h-3.5 text-cyan" />
+                <span className="hidden sm:inline">Edition Bureau</span>
+              </span>
+
+              <div
+                role="group"
+                aria-label="Select edition country bureau"
+                className="flex-1 sm:flex-initial grid grid-cols-5 sm:inline-flex border border-white/10 bg-well"
+              >
+                {EDITION_BUREAUS.map((bureau, idx) => {
+                  const isActive = selectedCountry === bureau.code;
+                  return (
+                    <button
+                      key={bureau.code}
+                      type="button"
+                      onClick={() => handleSelectCountry(bureau.code)}
+                      aria-pressed={isActive}
+                      title={`${bureau.label} Edition`}
+                      className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                        idx > 0 ? 'border-l border-white/[0.08]' : ''
+                      } ${
+                        isActive
+                          ? 'bg-cyan/15 text-cyan'
+                          : 'text-ash hover:text-ivory hover:bg-graphite/60'
+                      }`}
+                    >
+                      {bureau.code}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Wire Status Telemetry Pill & Sync Control */}
+            <div className="w-full lg:w-auto flex items-center justify-between lg:justify-end gap-2 sm:gap-2.5">
+              <div
+                role="status"
+                className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 border font-label text-[10px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.12em] min-w-0 ${
+                  isWireOffline
+                    ? 'border-amber/40 bg-amber/10 text-amber'
+                    : 'border-emerald/40 bg-emerald/10 text-emerald'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    isWireOffline
+                      ? 'bg-amber'
+                      : 'bg-emerald animate-live-pulse'
+                  }`}
+                />
+                <span className="truncate">
+                  {isWireOffline ? (
+                    <>
+                      <span className="sm:hidden">WIRE OFFLINE</span>
+                      <span className="hidden sm:inline">WIRE OFFLINE • STANDBY</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">LIVE WIRE</span>
+                      <span className="hidden sm:inline">LIVE • WORLDNEWSAPI</span>
+                    </>
+                  )}
+                </span>
+                {!isWireOffline && activeQuota?.left != null && (
+                  <span className="text-ivory/80 border-l border-emerald/30 pl-1.5 sm:pl-2 shrink-0">
+                    {activeQuota.left} PTS
+                  </span>
+                )}
+              </div>
+
+              <span className="hidden sm:inline-block font-label text-[10px] uppercase tracking-[0.1em] text-muted-slate whitespace-nowrap">
+                Synced {syncTimestampLabel}
+              </span>
+
+              <button
+                type="button"
+                onClick={handleSyncWire}
+                disabled={isSyncing}
+                className="min-h-[36px] shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-well hover:bg-graphite border border-white/15 hover:border-cyan/60 font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+              >
+                <SyncWireIcon
+                  className={`w-3.5 h-3.5 text-cyan ${isSyncing ? 'animate-spin' : ''}`}
+                />
+                <span>{isSyncing ? 'Syncing...' : 'Sync Wire'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Dismissible Graceful Fallback Banner */}
+          {showFallbackBanner && (
+            <div
+              role="status"
+              className="bg-amber/10 border border-amber/35 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                <ErrorIcon className="w-4 h-4 text-amber shrink-0 mt-0.5 sm:mt-0" />
+                <p className="font-body text-[13px] text-ivory/90 leading-snug">
+                  Live WorldNewsAPI feed unavailable (
+                  <span className="text-amber font-medium">
+                    {activeErrorMessage}
+                  </span>
+                  ).
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSyncWire}
+                  className="min-h-[34px] px-3 py-1 bg-amber/20 hover:bg-amber/30 border border-amber/50 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                >
+                  Retry Live Wire
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss archive fallback notice"
+                  onClick={() => setDismissedErrorKey(activeErrorKey)}
+                  className="w-8 h-8 flex items-center justify-center border border-white/15 hover:border-white/30 text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                >
+                  <CloseIcon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
         {/* Hero Editorial Spread (12-Column Asymmetric Grid) */}
         <section
           aria-labelledby="lead-dispatch-heading"
           className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-stretch"
         >
           {/* Left 8 Columns — Lead Night Edition Dispatch */}
-          <article className="lg:col-span-8 bg-carbon border border-white/[0.08] flex flex-col justify-between overflow-hidden animate-fade-up">
-            <div>
-              {/* Cover Image with Nocturnal Scrim */}
-              <div className="relative aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full overflow-hidden bg-well border-b border-white/[0.08] group">
-                <img
-                  src={LEAD_DISPATCH.image}
-                  alt={LEAD_DISPATCH.imageAlt}
-                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/45 to-transparent flex flex-col justify-between p-4 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 px-3 py-1 bg-obsidian/85 border border-crimson/50 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-crimson-hover">
-                      <span className="w-1.5 h-1.5 rounded-full bg-crimson animate-live-pulse" />
-                      Lead Night Edition
-                    </span>
-                    <span className="px-2.5 py-1 bg-obsidian/85 border border-white/15 font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan">
-                      {LEAD_DISPATCH.readTime}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory/90">
-                    <span className="text-cyan">{LEAD_DISPATCH.bureau}</span>
-                    <span aria-hidden="true" className="text-muted-slate">
-                      •
-                    </span>
-                    <span>{LEAD_DISPATCH.dateline}</span>
-                  </div>
+          {isLoadingTop && !topResult.lead ? (
+            <div
+              aria-label="Loading lead night edition dispatch"
+              className="lg:col-span-8 bg-carbon border border-white/[0.08] overflow-hidden animate-pulse"
+            >
+              <div className="aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full bg-well border-b border-white/[0.08]" />
+              <div className="p-5 sm:p-7 space-y-4">
+                <div className="h-8 bg-graphite w-5/6" />
+                <div className="h-8 bg-graphite w-2/3" />
+                <div className="h-4 bg-well w-full" />
+                <div className="h-4 bg-well w-4/5" />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-4 border-y border-white/[0.08]">
+                  <div className="h-14 bg-well" />
+                  <div className="h-14 bg-well" />
+                  <div className="h-14 bg-well" />
                 </div>
-              </div>
-
-              {/* Lead Headline & Deck */}
-              <div className="p-5 sm:p-7">
-                <h1
-                  id="lead-dispatch-heading"
-                  className="font-headline text-[26px] sm:text-[34px] lg:text-[36px] xl:text-[38px] font-extrabold text-ivory leading-[1.1] tracking-[-0.02em] mb-3"
-                >
-                  {LEAD_DISPATCH.headline}
-                </h1>
-
-                <p className="font-body text-[15px] sm:text-[16px] text-ash leading-relaxed mb-5">
-                  {LEAD_DISPATCH.deck}
-                </p>
-
-                {/* Key Takeaway Metadata Strip */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3.5 border-y border-white/[0.08] mb-5">
-                  {LEAD_DISPATCH.keyPoints.map((point, index) => (
-                    <div
-                      key={point}
-                      className={
-                        index > 0 ? 'sm:pl-4 sm:border-l sm:border-white/[0.08]' : ''
-                      }
-                    >
-                      <div className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan mb-1">
-                        Brief 0{index + 1}
-                      </div>
-                      <p className="font-body text-[13px] text-ivory/85 leading-snug">
-                        {point}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Lead Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveDispatch(LEAD_DISPATCH)}
-                      className="min-h-[44px] group relative overflow-hidden px-5 sm:px-6 py-3 bg-crimson hover:bg-crimson-hover text-ivory font-label text-[11px] font-bold uppercase tracking-[0.14em] shadow-[0_10px_30px_-10px_rgba(225,29,72,0.6)] transition-all flex items-center gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-carbon"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-[320%]"
-                      />
-                      <span>Read Full Dispatch</span>
-                      <ArrowForwardIcon className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSave(LEAD_DISPATCH.id)}
-                      aria-pressed={isLeadSaved}
-                      className={`min-h-[44px] px-4 py-3 border font-label text-[11px] font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
-                        isLeadSaved
-                          ? 'bg-crimson/15 border-crimson/60 text-crimson-hover'
-                          : 'bg-well border-white/15 text-ivory hover:border-cyan/60 hover:text-cyan'
-                      }`}
-                    >
-                      {isLeadSaved ? (
-                        <BookmarkAddedIcon className="w-4 h-4" />
-                      ) : (
-                        <BookmarkAddIcon className="w-4 h-4" />
-                      )}
-                      <span>
-                        {isLeadSaved ? 'Saved in Dossier' : 'Save to Dossier'}
-                      </span>
-                    </button>
-                  </div>
-
-                  <span className="font-label text-[11px] uppercase tracking-[0.08em] text-muted-slate">
-                    {LEAD_DISPATCH.author}
-                  </span>
+                <div className="flex gap-3">
+                  <div className="h-11 w-44 bg-graphite" />
+                  <div className="h-11 w-36 bg-well" />
                 </div>
               </div>
             </div>
-          </article>
+          ) : heroLead ? (
+            <article className="lg:col-span-8 bg-carbon border border-white/[0.08] flex flex-col justify-between overflow-hidden animate-fade-up">
+              <div>
+                {/* Cover Image with Nocturnal Scrim */}
+                <div className="relative aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full overflow-hidden bg-well border-b border-white/[0.08] group">
+                  <DispatchImage
+                    src={heroLead.image}
+                    alt={heroLead.imageAlt || heroLead.headline}
+                    section={heroLead.section}
+                    seed={heroLead.id}
+                    loading="eager"
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/50 to-transparent flex flex-col justify-between p-4 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 px-3 py-1 bg-obsidian/85 border border-crimson/50 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-crimson-hover">
+                        <span className="w-1.5 h-1.5 rounded-full bg-crimson animate-live-pulse" />
+                        Lead Night Edition
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {heroLead.sourceCountry && (
+                          <span className="px-2 py-1 bg-obsidian/85 border border-white/10 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory">
+                            {heroLead.sourceCountry}
+                          </span>
+                        )}
+                        {heroLead.isLive && leadSentiment && (
+                          <span
+                            className={`px-2 py-1 border font-label text-[10px] font-bold uppercase tracking-[0.12em] ${leadSentiment.badgeClass}`}
+                          >
+                            {leadSentiment.label}
+                          </span>
+                        )}
+                        <span className="px-2.5 py-1 bg-obsidian/85 border border-white/15 font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan">
+                          {heroLead.readTime}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory/90">
+                      <span className="text-cyan">{heroLead.bureau}</span>
+                      <span aria-hidden="true" className="text-muted-slate">
+                        •
+                      </span>
+                      <span>{heroLead.dateline}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Lead Headline & Deck */}
+                <div className="p-5 sm:p-7">
+                  <h1
+                    id="lead-dispatch-heading"
+                    className="font-headline text-[26px] sm:text-[34px] lg:text-[36px] xl:text-[38px] font-extrabold text-ivory leading-[1.1] tracking-[-0.02em] mb-3"
+                  >
+                    {heroLead.headline}
+                  </h1>
+
+                  <p className="font-body text-[15px] sm:text-[16px] text-ash leading-relaxed mb-5">
+                    {heroLead.deck}
+                  </p>
+
+                  {/* Key Takeaway Metadata Strip */}
+                  {heroLead.keyPoints?.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3.5 border-y border-white/[0.08] mb-5">
+                      {heroLead.keyPoints.slice(0, 3).map((point, index) => (
+                        <div
+                          key={`${heroLead.id}-kp-${index}`}
+                          className={
+                            index > 0
+                              ? 'sm:pl-4 sm:border-l sm:border-white/[0.08]'
+                              : ''
+                          }
+                        >
+                          <div className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan mb-1">
+                            Brief 0{index + 1}
+                          </div>
+                          <p className="font-body text-[13px] text-ivory/85 leading-snug line-clamp-3">
+                            {point}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Lead Actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setActiveDispatch(heroLead)}
+                        className="min-h-[44px] group relative overflow-hidden px-5 sm:px-6 py-3 bg-crimson hover:bg-crimson-hover text-ivory font-label text-[11px] font-bold uppercase tracking-[0.14em] shadow-[0_10px_30px_-10px_rgba(225,29,72,0.6)] transition-all flex items-center gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-carbon"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-[320%]"
+                        />
+                        <span>Read Full Dispatch</span>
+                        <ArrowForwardIcon className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSave(heroLead)}
+                        aria-pressed={isLeadSaved}
+                        className={`min-h-[44px] px-4 py-3 border font-label text-[11px] font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                          isLeadSaved
+                            ? 'bg-crimson/15 border-crimson/60 text-crimson-hover'
+                            : 'bg-well border-white/15 text-ivory hover:border-cyan/60 hover:text-cyan'
+                        }`}
+                      >
+                        {isLeadSaved ? (
+                          <BookmarkAddedIcon className="w-4 h-4" />
+                        ) : (
+                          <BookmarkAddIcon className="w-4 h-4" />
+                        )}
+                        <span>
+                          {isLeadSaved ? 'Saved in Dossier' : 'Save to Dossier'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <span className="font-label text-[11px] uppercase tracking-[0.08em] text-muted-slate">
+                      {heroLead.author}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ) : (
+            <div className="lg:col-span-8 bg-carbon border border-white/[0.08] p-8 sm:p-10 flex flex-col items-start justify-center">
+              <span className="inline-flex items-center gap-2 px-3 py-1 bg-amber/10 border border-amber/40 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-amber mb-4">
+                Live Wire Standby
+              </span>
+              <h1
+                id="lead-dispatch-heading"
+                className="font-headline text-[28px] sm:text-[34px] font-extrabold text-ivory leading-[1.15] tracking-[-0.02em] mb-3"
+              >
+                No Live Lead Dispatch Available
+              </h1>
+              <p className="font-body text-[15px] text-ash leading-relaxed max-w-xl mb-6">
+                Connect the TimesNow backend proxy to stream live global breaking headlines and front-page stories from WorldNewsAPI for the {selectedCountry} bureau.
+              </p>
+              <button
+                type="button"
+                onClick={handleSyncWire}
+                disabled={isSyncing}
+                className="min-h-[44px] px-5 py-3 bg-crimson hover:bg-crimson-hover text-ivory font-label text-[11px] font-bold uppercase tracking-[0.14em] transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+              >
+                <SyncWireIcon className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>Retry Live Wire</span>
+              </button>
+            </div>
+          )}
 
           {/* Right 4 Columns — Live Night Wire & Global Bureau Pulse */}
           <aside
@@ -566,45 +1059,67 @@ export default function Dashboard() {
                     </h2>
                   </div>
                   <span className="font-label text-[10px] font-semibold uppercase tracking-[0.1em] text-ash">
-                    Chronological
+                    {selectedCountry} • Chronological
                   </span>
                 </div>
 
-                <div className="divide-y divide-white/[0.06]">
-                  {LIVE_NIGHT_WIRE.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => handleOpenById(entry.dispatchId)}
-                      className="group w-full text-left py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3 cursor-pointer hover:bg-white/[0.02] px-2 -mx-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span
-                            className={`font-label text-[10px] font-bold uppercase tracking-[0.12em] ${
-                              entry.urgent ? 'text-crimson-hover' : 'text-cyan'
-                            }`}
-                          >
-                            {entry.bureau}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="text-muted-slate text-[10px]"
-                          >
-                            •
-                          </span>
-                          <span className="font-label text-[10px] font-medium uppercase tracking-[0.08em] text-ash">
-                            {entry.timestamp}
-                          </span>
-                        </div>
-                        <h3 className="font-headline text-[15px] font-bold text-ivory leading-snug group-hover:text-cyan transition-colors">
-                          {entry.headline}
-                        </h3>
+                {isLoadingTop && topResult.wire.length === 0 ? (
+                  <div className="space-y-4 animate-pulse">
+                    {[0, 1, 2, 3, 4].map((slot) => (
+                      <div key={slot} className="space-y-2 py-2 border-b border-white/[0.06] last:border-b-0">
+                        <div className="h-3 w-28 bg-well" />
+                        <div className="h-4 w-full bg-graphite" />
                       </div>
-                      <OpenInNewIcon className="w-4 h-4 text-muted-slate group-hover:text-cyan shrink-0 mt-1 transition-colors" />
-                    </button>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : heroWire.length > 0 ? (
+                  <div className="divide-y divide-white/[0.06]">
+                    {heroWire.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => handleOpenById(entry.dispatchId)}
+                        className="group w-full text-left py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3 cursor-pointer hover:bg-white/[0.02] px-2 -mx-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span
+                              className={`font-label text-[10px] font-bold uppercase tracking-[0.12em] ${
+                                entry.urgent ? 'text-crimson-hover' : 'text-cyan'
+                              }`}
+                            >
+                              {entry.bureau}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-slate text-[10px]"
+                            >
+                              •
+                            </span>
+                            <span className="font-label text-[10px] font-medium uppercase tracking-[0.08em] text-ash">
+                              {entry.timestamp}
+                            </span>
+                            {entry.sourceCountry && (
+                              <span className="px-1.5 py-0.5 bg-well border border-white/10 font-label text-[9px] font-bold uppercase tracking-[0.1em] text-ivory/80">
+                                {entry.sourceCountry}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-headline text-[15px] font-bold text-ivory leading-snug group-hover:text-cyan transition-colors line-clamp-2">
+                            {entry.headline}
+                          </h3>
+                        </div>
+                        <OpenInNewIcon className="w-4 h-4 text-muted-slate group-hover:text-cyan shrink-0 mt-1 transition-colors" />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-well border border-white/[0.08] p-4 text-center">
+                    <p className="font-body text-[13px] text-ash leading-relaxed">
+                      No live wire headlines available for the {selectedCountry} bureau.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <button
@@ -675,7 +1190,7 @@ export default function Dashboard() {
                 <span className="font-label text-[11px] font-bold uppercase tracking-[0.16em] text-cyan">
                   {activeSection === 'Saved Dossier'
                     ? 'Personal Intelligence Dossier'
-                    : 'Curated Bureau Reporting'}
+                    : `${selectedCountry} Bureau Reporting`}
                 </span>
               </div>
               <h2
@@ -688,9 +1203,11 @@ export default function Dashboard() {
 
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-label text-[11px] font-semibold uppercase tracking-[0.1em] text-ash">
-                Showing {filteredDispatches.length}{' '}
-                {filteredDispatches.length === 1 ? 'Dispatch' : 'Dispatches'}
-                {normalizedQuery ? ` for "${searchQuery.trim()}"` : ''}
+                {isLoadingFeed
+                  ? 'Fetching live dispatches...'
+                  : `Showing ${filteredDispatches.length} ${
+                      filteredDispatches.length === 1 ? 'Dispatch' : 'Dispatches'
+                    }${normalizedQuery ? ` for "${searchQuery.trim()}"` : ''}`}
               </span>
 
               {hasActiveFilters && (
@@ -705,8 +1222,29 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Empty State */}
-          {filteredDispatches.length === 0 ? (
+          {/* Loading Skeletons */}
+          {isLoadingFeed ? (
+            <div
+              aria-label="Loading curated dispatches"
+              className="grid grid-cols-1 md:grid-cols-2 gap-6"
+            >
+              {[0, 1, 2, 3].map((slot) => (
+                <div
+                  key={slot}
+                  className="bg-carbon border border-white/[0.08] overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-[16/9] w-full bg-well border-b border-white/[0.08]" />
+                  <div className="p-5 sm:p-6 space-y-3">
+                    <div className="h-3 w-32 bg-well" />
+                    <div className="h-6 w-5/6 bg-graphite" />
+                    <div className="h-6 w-2/3 bg-graphite" />
+                    <div className="h-4 w-full bg-well" />
+                    <div className="h-4 w-4/5 bg-well" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredDispatches.length === 0 ? (
             <div className="bg-carbon border border-white/[0.08] p-8 sm:p-10 text-center max-w-2xl mx-auto">
               <div className="flex justify-center mb-3 text-muted-slate">
                 {activeSection === 'Saved Dossier' ? (
@@ -722,8 +1260,8 @@ export default function Dashboard() {
               </h3>
               <p className="font-body text-[15px] text-ash leading-relaxed mb-6">
                 {activeSection === 'Saved Dossier'
-                  ? 'Bookmark any dispatch from the Night Edition or Live Wire to store it in your reading dossier.'
-                  : 'Try clearing your wire query or switching back to All Desks to view tonight’s full broadsheet.'}
+                  ? 'Bookmark any dispatch from the Night Edition or Live Wire to store its full snapshot in your reading dossier.'
+                  : 'Try clearing your wire query, switching edition countries, or returning to All Desks.'}
               </p>
               <button
                 type="button"
@@ -735,27 +1273,48 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Photographic Feature Cards (Even 2-Col Asymmetric Grid) */}
+              {/* Photographic Feature Cards (Balanced 2-Col Grid, Zero Orphan Gaps) */}
               {photoDispatches.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {photoDispatches.map((item) => {
+                  {photoDispatches.map((item, idx) => {
                     const isSaved = savedSet.has(item.id);
+                    const sentiment = getSentimentMeta(item);
+                    const spanFull =
+                      photoDispatches.length % 2 === 1 && idx === 0;
                     return (
                       <article
                         key={item.id}
-                        className="group bg-carbon border border-white/[0.08] hover:border-white/20 transition-colors flex flex-col justify-between overflow-hidden"
+                        className={`group bg-carbon border border-white/[0.08] hover:border-white/20 transition-colors flex flex-col justify-between overflow-hidden ${
+                          spanFull ? 'md:col-span-2' : ''
+                        }`}
                       >
                         <div>
-                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-well border-b border-white/[0.08]">
-                            <img
+                          <div
+                            className={`relative w-full overflow-hidden bg-well border-b border-white/[0.08] ${
+                              spanFull
+                                ? 'aspect-[16/9] md:aspect-[21/9]'
+                                : 'aspect-[16/9]'
+                            }`}
+                          >
+                            <DispatchImage
                               src={item.image}
                               alt={item.imageAlt || item.headline}
+                              section={item.section}
+                              seed={item.id}
+                              loading={idx < 2 ? 'eager' : 'lazy'}
                               className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-transparent to-transparent flex items-end justify-between gap-2 p-4">
-                              <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan bg-obsidian/85 border border-cyan/30 px-2.5 py-1">
-                                {item.bureau}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan bg-obsidian/85 border border-cyan/30 px-2.5 py-1">
+                                  {item.bureau}
+                                </span>
+                                {item.sourceCountry && (
+                                  <span className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory bg-obsidian/85 border border-white/10 px-2 py-1">
+                                    {item.sourceCountry}
+                                  </span>
+                                )}
+                              </div>
                               <span className="font-label text-[10px] font-medium uppercase tracking-[0.1em] text-ivory/90 bg-obsidian/85 border border-white/10 px-2.5 py-1">
                                 {item.timestamp} • {item.readTime}
                               </span>
@@ -763,8 +1322,17 @@ export default function Dashboard() {
                           </div>
 
                           <div className="p-5 sm:p-6">
-                            <div className="font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-slate mb-2">
-                              {item.dateline}
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                              <span className="font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-slate">
+                                {item.dateline}
+                              </span>
+                              {item.isLive && (
+                                <span
+                                  className={`px-2 py-0.5 border font-label text-[9px] font-bold uppercase tracking-[0.12em] ${sentiment.badgeClass}`}
+                                >
+                                  {sentiment.label}
+                                </span>
+                              )}
                             </div>
                             <h3 className="font-headline text-[21px] sm:text-[24px] font-extrabold text-ivory leading-[1.2] mb-3 group-hover:text-cyan transition-colors">
                               <button
@@ -775,7 +1343,7 @@ export default function Dashboard() {
                                 {item.headline}
                               </button>
                             </h3>
-                            <p className="font-body text-[14px] sm:text-[15px] text-ash leading-relaxed">
+                            <p className="font-body text-[14px] sm:text-[15px] text-ash leading-relaxed line-clamp-3">
                               {item.deck}
                             </p>
                           </div>
@@ -799,7 +1367,7 @@ export default function Dashboard() {
                                 : `Save "${item.headline}" to saved dossier`
                             }
                             aria-pressed={isSaved}
-                            onClick={() => handleToggleSave(item.id)}
+                            onClick={() => handleToggleSave(item)}
                             className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border font-label text-[10px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                               isSaved
                                 ? 'bg-crimson/15 border-crimson/55 text-crimson-hover'
@@ -820,21 +1388,40 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {/* Broadsheet Briefing Cards (Balanced 2-Col Grid) */}
+              {/* Broadsheet Briefing Cards (Balanced 2-Col Grid, Zero Orphan Gaps) */}
               {briefingDispatches.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {briefingDispatches.map((item) => {
+                  {briefingDispatches.map((item, idx) => {
                     const isSaved = savedSet.has(item.id);
+                    const sentiment = getSentimentMeta(item);
+                    const spanFull =
+                      briefingDispatches.length % 2 === 1 && idx === 0;
                     return (
                       <article
                         key={item.id}
-                        className="group bg-carbon border border-white/[0.08] hover:border-white/20 transition-colors p-5 sm:p-6 flex flex-col justify-between"
+                        className={`group bg-carbon border border-white/[0.08] hover:border-white/20 transition-colors p-5 sm:p-6 flex flex-col justify-between ${
+                          spanFull ? 'md:col-span-2' : ''
+                        }`}
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-white/[0.06]">
-                            <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan">
-                              {item.bureau}
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-white/[0.06]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan">
+                                {item.bureau}
+                              </span>
+                              {item.sourceCountry && (
+                                <span className="px-1.5 py-0.5 bg-well border border-white/10 font-label text-[9px] font-bold uppercase tracking-[0.1em] text-ivory/85">
+                                  {item.sourceCountry}
+                                </span>
+                              )}
+                              {item.isLive && (
+                                <span
+                                  className={`px-1.5 py-0.5 border font-label text-[9px] font-bold uppercase tracking-[0.1em] ${sentiment.badgeClass}`}
+                                >
+                                  {sentiment.label}
+                                </span>
+                              )}
+                            </div>
                             <span className="font-label text-[10px] uppercase tracking-[0.08em] text-ash">
                               {item.timestamp} • {item.readTime}
                             </span>
@@ -850,7 +1437,7 @@ export default function Dashboard() {
                             </button>
                           </h3>
 
-                          <p className="font-body text-[14px] text-ash leading-relaxed mb-5">
+                          <p className="font-body text-[14px] text-ash leading-relaxed mb-5 line-clamp-3">
                             {item.deck}
                           </p>
                         </div>
@@ -873,7 +1460,7 @@ export default function Dashboard() {
                                 : `Save "${item.headline}" to saved dossier`
                             }
                             aria-pressed={isSaved}
-                            onClick={() => handleToggleSave(item.id)}
+                            onClick={() => handleToggleSave(item)}
                             className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border font-label text-[10px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                               isSaved
                                 ? 'bg-crimson/15 border-crimson/55 text-crimson-hover'
@@ -897,10 +1484,20 @@ export default function Dashboard() {
           )}
         </section>
 
-        {/* 5. 1884–Present Digital Archive Explorer & Subscriber Press Pass */}
+        {/* 5. Live Wire Digest & Subscriber Press Pass */}
         <ArchiveAndPassStrip
           user={user}
+          dispatches={liveDigestPool}
+          selectedCountry={selectedCountry}
+          isLoading={isSyncing}
           onOpenDispatch={setActiveDispatch}
+          onSelectSection={(desk) => {
+            setActiveSection(desk);
+            dispatchesGridRef.current?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
+          }}
           onRefreshSession={refreshSession}
         />
       </main>
@@ -934,14 +1531,14 @@ export default function Dashboard() {
               }}
               className="min-h-[38px] font-label text-[12px] font-bold uppercase tracking-[0.12em] text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
             >
-              Saved Dossier ({savedIds.length})
+              Saved Dossier ({savedDossier.length})
             </button>
             <button
               type="button"
-              onClick={() => scrollToElement('archive-explorer')}
+              onClick={() => scrollToElement('wire-digest')}
               className="min-h-[38px] font-label text-[12px] font-bold uppercase tracking-[0.12em] text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
             >
-              1884 Archive
+              Wire Digest
             </button>
             <button
               type="button"
