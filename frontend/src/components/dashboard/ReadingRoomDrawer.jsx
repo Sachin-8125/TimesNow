@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { getSentimentMeta } from '../../lib/newsApi';
 import {
   BookmarkAddedIcon,
   BookmarkAddIcon,
   CheckCircleIcon,
   CloseIcon,
   LinkIcon,
+  OpenInNewIcon,
   SummarizeIcon,
 } from './DashboardIcons';
+import { DispatchImage } from './DispatchImage';
 
 export function ReadingRoomDrawer({
   dispatch,
@@ -53,8 +56,16 @@ export function ReadingRoomDrawer({
 
   if (!dispatch) return null;
 
+  const sentiment = getSentimentMeta(dispatch);
+  const paragraphs =
+    Array.isArray(dispatch.paragraphs) && dispatch.paragraphs.length > 0
+      ? dispatch.paragraphs
+      : [dispatch.deck].filter(Boolean);
+
   async function handleCopyLink() {
-    const shareUrl = `${window.location.origin}/dashboard?dispatch=${encodeURIComponent(dispatch.id)}`;
+    const shareUrl =
+      dispatch.url ||
+      `${window.location.origin}/dashboard?dispatch=${encodeURIComponent(dispatch.id)}`;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
@@ -160,11 +171,25 @@ export function ReadingRoomDrawer({
 
         {/* Scrollable Editorial Body */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-7 space-y-6">
-          {/* Dateline & Read Time */}
+          {/* Dateline, Source Country, Sentiment & Read Time */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-            <span className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] text-ash">
-              {dispatch.dateline || `${dispatch.bureau} • ${dispatch.timestamp}`}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] text-ash">
+                {dispatch.dateline || `${dispatch.bureau} • ${dispatch.timestamp}`}
+              </span>
+              {dispatch.sourceCountry && (
+                <span className="px-2 py-0.5 bg-well border border-white/10 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory">
+                  {dispatch.sourceCountry}
+                </span>
+              )}
+              {dispatch.isLive && (
+                <span
+                  className={`px-2 py-0.5 border font-label text-[10px] font-bold uppercase tracking-[0.12em] ${sentiment.badgeClass}`}
+                >
+                  {sentiment.label}
+                </span>
+              )}
+            </div>
             <span className="font-label text-[11px] font-bold uppercase tracking-[0.1em] text-cyan">
               {dispatch.timestamp} • {dispatch.readTime}
             </span>
@@ -177,9 +202,11 @@ export function ReadingRoomDrawer({
             {dispatch.headline}
           </h2>
 
-          <p className="font-body text-[16px] sm:text-[17px] text-ivory/85 leading-relaxed border-l-2 border-crimson pl-4">
-            {dispatch.deck}
-          </p>
+          {dispatch.deck && (
+            <p className="font-body text-[16px] sm:text-[17px] text-ivory/85 leading-relaxed border-l-2 border-crimson pl-4">
+              {dispatch.deck}
+            </p>
+          )}
 
           {/* Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-white/[0.08]">
@@ -190,7 +217,7 @@ export function ReadingRoomDrawer({
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => onToggleSave(dispatch.id)}
+                onClick={() => onToggleSave(dispatch)}
                 aria-pressed={isSaved}
                 className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 border font-label text-[11px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   isSaved
@@ -214,6 +241,18 @@ export function ReadingRoomDrawer({
                 <LinkIcon className="w-[15px] h-[15px]" />
                 <span>Copy Dispatch Link</span>
               </button>
+
+              {dispatch.url && (
+                <a
+                  href={dispatch.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-cyan/10 border border-cyan/45 hover:bg-cyan/20 hover:border-cyan font-label text-[11px] font-bold uppercase tracking-[0.1em] text-cyan whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                >
+                  <span>Open Original Source</span>
+                  <OpenInNewIcon className="w-[14px] h-[14px]" />
+                </a>
+              )}
             </div>
           </div>
 
@@ -227,18 +266,21 @@ export function ReadingRoomDrawer({
             </div>
           )}
 
-          {/* Optional Editorial Photography */}
+          {/* Editorial Photography with Resilient Fallback */}
           {dispatch.image && (
             <figure className="border border-white/[0.08] bg-well overflow-hidden">
               <div className="aspect-[16/9] w-full overflow-hidden">
-                <img
+                <DispatchImage
                   src={dispatch.image}
                   alt={dispatch.imageAlt || dispatch.headline}
+                  section={dispatch.section}
+                  seed={dispatch.id}
                   className="w-full h-full object-cover"
                 />
               </div>
               <figcaption className="px-4 py-2.5 border-t border-white/[0.06] font-label text-[10px] uppercase tracking-[0.1em] text-ash">
                 TimesNow Nocturnal Wire Photography • {dispatch.bureau}
+                {dispatch.sourceCountry ? ` • ${dispatch.sourceCountry}` : ''}
               </figcaption>
             </figure>
           )}
@@ -271,9 +313,9 @@ export function ReadingRoomDrawer({
 
           {/* Editorial Prose */}
           <div className="space-y-5 pb-6">
-            {dispatch.paragraphs.map((paragraph, idx) => (
+            {paragraphs.map((paragraph, idx) => (
               <p
-                key={paragraph.slice(0, 32)}
+                key={`${dispatch.id}-p-${idx}`}
                 className={`font-body text-ivory/90 ${proseSizeClass} ${
                   idx === 0
                     ? 'first-letter:font-headline first-letter:text-[42px] first-letter:font-extrabold first-letter:text-ivory first-letter:float-left first-letter:mr-3 first-letter:leading-[0.9] first-letter:pt-1'
