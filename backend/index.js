@@ -1,15 +1,21 @@
-import { app } from "./app.js";
-import { connectDB } from "./db/connect.js";
-import { env } from "./config/env.js";
+import { app } from './app.js';
+import { connectDB } from './src/config/db.js';
+import { env } from './src/config/env.js';
 
 async function start() {
     try {
-        await connectDB();
-        app.listen(env.PORT, () => {
-            console.log(`Server is running on port ${env.PORT}`);
+        app.listen(env.port, () => {
+            console.log(`Server is running on port ${env.port}`);
+        });
+
+        connectDB().catch((error) => {
+            console.warn(
+                'MongoDB unavailable (news proxy active; DB auth routes offline):',
+                error?.message || error,
+            );
         });
     } catch (error) {
-        console.log("Error starting server: ", error);
+        console.error('Error starting server:', error);
         process.exit(1);
     }
 }

@@ -1,7 +1,15 @@
-import { z } from 'zod';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
+import { z } from 'zod';
 
-dotenv.config();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const backendRoot = path.resolve(__dirname, '../..');
+
+dotenv.config({
+    path: [path.join(backendRoot, '.env.local'), path.join(backendRoot, '.env')],
+    override: true,
+});
 
 const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -12,6 +20,7 @@ const envSchema = z.object({
     ACCESS_TOKEN_TTL: z.string().default('15m'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(7),
     CLIENT_URL: z.url().default('http://localhost:5173'),
+    WORLD_NEWS_API_KEY: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -30,6 +39,7 @@ export const env = {
     accessTokenTtl: parsed.data.ACCESS_TOKEN_TTL,
     refreshTokenTtlDays: parsed.data.REFRESH_TOKEN_TTL_DAYS,
     clientUrl: parsed.data.CLIENT_URL,
+    worldNewsApiKey: parsed.data.WORLD_NEWS_API_KEY,
 };
 
 export const isProduction = env.nodeEnv === 'production';
