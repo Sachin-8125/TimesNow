@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 const BREAKING_DISPATCHES = [
   {
@@ -110,6 +112,7 @@ function evaluatePassword(password) {
 
 export default function Signup() {
   const { register } = useAuth();
+  const { isLight } = useTheme();
   const navigate = useNavigate();
   const formSectionRef = useRef(null);
 
@@ -206,29 +209,29 @@ export default function Signup() {
 
   return (
     <div className="relative min-h-screen bg-obsidian text-ivory font-body overflow-x-hidden flex flex-col">
-      {/* Ambient Nocturnal Background Layers */}
+      {/* Ambient Broadsheet Background Layers */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 newsprint-grid opacity-75"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_55%_at_25%_18%,rgba(17,21,32,0.92),transparent_70%),radial-gradient(circle_at_82%_24%,rgba(225,29,72,0.09),transparent_42%),radial-gradient(circle_at_15%_78%,rgba(56,189,248,0.06),transparent_45%)]"
+        className="pointer-events-none fixed inset-0 ambient-glow"
       />
 
       {/* 1. Seamless Dual-Track Breaking Wire Bar */}
       <div
         role="region"
         aria-label="Live breaking news wire"
-        className="relative z-50 bg-gradient-to-r from-[#17070D] via-[#0E0A10] to-[#17070D] border-b border-crimson/35"
+        className="relative z-50 wire-bar-surface border-b border-crimson/35"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-10 flex items-center gap-4 overflow-hidden">
-          <div className="flex items-center gap-2.5 shrink-0 pr-3 border-r border-white/15">
+          <div className="flex items-center gap-2.5 shrink-0 pr-3 border-r border-hairline-strong">
             <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-hover">
               <span className="w-2 h-2 rounded-full bg-crimson animate-live-pulse" />
               LIVE WIRE
             </span>
-            <span className="hidden sm:inline-block bg-crimson text-ivory px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
+            <span className="hidden sm:inline-block bg-crimson text-on-crimson px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
               Breaking News
             </span>
           </div>
@@ -261,24 +264,24 @@ export default function Signup() {
         </div>
       </div>
 
-      {/* 2. Sticky Nocturnal Masthead */}
-      <header className="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-white/[0.08] animate-slide-down">
+      {/* 2. Sticky Broadsheet Masthead */}
+      <header className="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-hairline animate-slide-down">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-4 pb-3">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <Link
                 to="/signup"
-                className="font-headline text-[24px] sm:text-[34px] lg:text-[40px] font-extrabold tracking-[-0.02em] text-ivory hover:text-ivory/90 transition-colors truncate"
+                className="font-headline text-[22px] sm:text-[34px] lg:text-[40px] font-extrabold tracking-[-0.02em] text-ivory hover:text-ivory/90 transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 TimesNow
               </Link>
               <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 border border-crimson/40 bg-crimson/10 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-crimson-hover shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-crimson animate-live-pulse" />
-                Night Edition
+                {isLight ? "Morning Edition" : "Night Edition"}
               </span>
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 aria-label={
@@ -292,10 +295,10 @@ export default function Signup() {
                   setSearchActive((prev) => !prev);
                   setSearchNotice(null);
                 }}
-                className={`w-9 h-9 flex items-center justify-center border transition-all duration-200 cursor-pointer ${
+                className={`min-h-[38px] sm:min-h-[40px] w-[38px] sm:w-[40px] flex items-center justify-center border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   searchActive
                     ? "border-cyan/60 bg-cyan/10 text-cyan"
-                    : "border-white/10 bg-carbon text-ash hover:text-ivory hover:border-white/25"
+                    : "border-hairline-strong bg-carbon text-ash hover:text-ivory hover:border-cyan/50"
                 }`}
               >
                 <span className="material-symbols-outlined text-[19px]">
@@ -303,9 +306,11 @@ export default function Signup() {
                 </span>
               </button>
 
+              <ThemeToggle />
+
               <Link
                 to="/signin"
-                className="font-label text-[12px] font-bold uppercase tracking-[0.12em] text-ash hover:text-ivory transition-colors px-2 py-1.5"
+                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center font-label text-[10px] sm:text-[12px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-ash hover:text-ivory transition-colors px-2 sm:px-3 py-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 Sign In
               </Link>
@@ -313,7 +318,7 @@ export default function Signup() {
               <Link
                 to="/signup"
                 aria-current="page"
-                className="bg-crimson hover:bg-crimson-hover text-ivory font-label text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.14em] px-4 sm:px-5 py-2 border border-crimson-hover/40 transition-colors"
+                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center bg-crimson hover:bg-crimson-hover text-on-crimson font-label text-[10px] sm:text-[12px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] px-2.5 sm:px-5 py-1.5 sm:py-2 border border-crimson-hover/40 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 Sign Up
               </Link>
@@ -348,7 +353,7 @@ export default function Signup() {
                 </div>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-graphite hover:bg-white/10 border border-white/15 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer"
+                  className="px-5 py-2.5 bg-graphite hover:bg-tint-hover border border-hairline-strong font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   Query Wire
                 </button>
@@ -364,7 +369,7 @@ export default function Signup() {
           {/* Section Navigation Row */}
           <nav
             aria-label="News sections"
-            className="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar pt-3 mt-2 border-t border-white/[0.06]"
+            className="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar pt-3 mt-2 border-t border-hairline pr-8 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]"
           >
             {MASTHEAD_SECTIONS.map((section) => {
               const isSelected = activeSection === section;
@@ -412,7 +417,7 @@ export default function Signup() {
                 /
               </span>
               <span className="font-label text-[12px] font-semibold uppercase tracking-[0.1em] text-ash">
-                Vol. CXIV • Night Edition
+                Vol. CXIV • {isLight ? "Morning Edition" : "Night Edition"}
               </span>
             </div>
 
@@ -445,7 +450,7 @@ export default function Signup() {
                 className={`group relative cursor-pointer p-6 border transition-all duration-200 flex flex-col justify-between ${
                   tier === "free"
                     ? "bg-graphite border-cyan/80 shadow-[0_0_28px_-10px_rgba(56,189,248,0.45)] -translate-y-0.5"
-                    : "bg-carbon border-white/[0.08] hover:border-white/20 hover:bg-graphite/60"
+                    : "bg-carbon border-hairline hover:border-hairline-strong hover:bg-graphite/60"
                 }`}
               >
                 <input
@@ -493,7 +498,7 @@ export default function Signup() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06] text-ivory/90">
+                <div className="flex items-center gap-2 pt-3 border-t border-hairline text-ivory/90">
                   <span className="material-symbols-outlined text-[16px] text-cyan">
                     mark_email_read
                   </span>
@@ -507,11 +512,11 @@ export default function Signup() {
               <label
                 className={`group relative cursor-pointer p-6 border transition-all duration-200 flex flex-col justify-between ${
                   tier === "paid"
-                    ? "bg-graphite border-crimson shadow-[0_0_32px_-10px_rgba(225,29,72,0.55)] -translate-y-0.5"
-                    : "bg-carbon border-white/[0.08] hover:border-crimson/45 hover:bg-graphite/60"
+                    ? "bg-graphite border-crimson shadow-[0_0_32px_-10px_rgba(225,29,72,0.5)] -translate-y-0.5"
+                    : "bg-carbon border-hairline hover:border-crimson/45 hover:bg-graphite/60"
                 }`}
               >
-                <span className="absolute -top-3 right-4 bg-crimson text-ivory px-2.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.14em] shadow-sm">
+                <span className="absolute -top-3 right-4 bg-crimson text-on-crimson px-2.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.14em] shadow-sm">
                   Limited Promo
                 </span>
                 <input
@@ -530,7 +535,7 @@ export default function Signup() {
                     <span
                       className={`w-5 h-5 flex items-center justify-center border transition-all duration-200 ${
                         tier === "paid"
-                          ? "bg-crimson border-crimson text-ivory animate-badge-pop"
+                          ? "bg-crimson border-crimson text-on-crimson animate-badge-pop"
                           : "bg-well border-well-border text-transparent"
                       }`}
                     >
@@ -562,7 +567,7 @@ export default function Signup() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06] text-ivory/90">
+                <div className="flex items-center gap-2 pt-3 border-t border-hairline text-ivory/90">
                   <span className="material-symbols-outlined text-[16px] text-crimson-hover">
                     bolt
                   </span>
@@ -582,7 +587,7 @@ export default function Signup() {
                 <button
                   type="button"
                   onClick={handleOAuthPreview}
-                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-white/10 hover:border-white/25 transition-all duration-150 cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-hairline-strong hover:border-cyan/50 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   <svg
                     className="w-4 h-4 shrink-0"
@@ -614,7 +619,7 @@ export default function Signup() {
                 <button
                   type="button"
                   onClick={handleOAuthPreview}
-                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-white/10 hover:border-white/25 transition-all duration-150 cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-hairline-strong hover:border-cyan/50 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   <svg
                     className="w-4 h-4 shrink-0 fill-ivory"
@@ -659,7 +664,7 @@ export default function Signup() {
               className="relative flex items-center justify-center mb-7 animate-fade-up"
               style={{ animationDelay: "340ms" }}
             >
-              <div className="w-full h-px bg-white/[0.08]" />
+              <div className="w-full h-px bg-hairline" />
               <span className="absolute bg-obsidian px-4 font-label text-[11px] font-bold uppercase tracking-[0.16em] text-muted-slate whitespace-nowrap">
                 Or with email dispatch
               </span>
@@ -801,7 +806,7 @@ export default function Signup() {
                         className={`inline-flex items-center gap-1 px-2.5 py-1 border font-label text-[11px] font-semibold tracking-[0.04em] transition-all duration-200 ${
                           item.met
                             ? "border-emerald/50 bg-emerald/10 text-emerald"
-                            : "border-white/[0.08] bg-carbon text-muted-slate"
+                            : "border-hairline bg-carbon text-muted-slate"
                         }`}
                       >
                         <span className="material-symbols-outlined text-[13px]">
@@ -814,8 +819,8 @@ export default function Signup() {
                 </div>
               </div>
 
-              {/* Terms Agreement Dark Notice */}
-              <div className="p-4 bg-carbon border border-white/[0.08] flex items-start gap-3">
+              {/* Terms Agreement Notice */}
+              <div className="p-4 bg-carbon border border-hairline flex items-start gap-3">
                 <span className="material-symbols-outlined text-cyan text-[20px] shrink-0 mt-0.5">
                   verified_user
                 </span>
@@ -848,10 +853,10 @@ export default function Signup() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`group relative overflow-hidden w-full py-4 px-6 font-label text-[12px] font-bold uppercase tracking-[0.14em] transition-all duration-200 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] ${
+                className={`group relative overflow-hidden w-full py-4 px-6 font-label text-[12px] font-bold uppercase tracking-[0.14em] transition-all duration-200 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
                   tier === "paid"
-                    ? "bg-crimson hover:bg-crimson-hover text-ivory shadow-[0_10px_30px_-10px_rgba(225,29,72,0.65)]"
-                    : "bg-ivory hover:bg-white text-obsidian shadow-[0_10px_28px_-12px_rgba(244,241,234,0.45)]"
+                    ? "bg-crimson hover:bg-crimson-hover text-on-crimson shadow-[0_10px_30px_-10px_rgba(225,29,72,0.5)]"
+                    : "bg-ivory hover:bg-ivory/90 text-obsidian shadow-[0_10px_28px_-12px_rgba(20,23,31,0.28)]"
                 }`}
               >
                 <span
@@ -898,7 +903,7 @@ export default function Signup() {
             className="lg:col-span-5 flex flex-col space-y-6 lg:pl-4 animate-slide-in-right"
           >
             {/* Independent Dispatch Quote Card */}
-            <div className="relative bg-carbon border border-white/[0.08] p-7 sm:p-8 overflow-hidden">
+            <div className="relative bg-carbon border border-hairline p-7 sm:p-8 overflow-hidden">
               <div
                 aria-hidden="true"
                 className="absolute top-0 left-0 w-1 h-full bg-crimson"
@@ -917,7 +922,7 @@ export default function Signup() {
               </p>
 
               {/* 2-Column Stat Callouts */}
-              <div className="grid grid-cols-2 gap-4 py-5 border-y border-white/[0.08] mb-6">
+              <div className="grid grid-cols-2 gap-4 py-5 border-y border-hairline mb-6">
                 <div>
                   <div className="font-headline text-[32px] font-extrabold text-ivory tracking-tight leading-none mb-1.5">
                     140<span className="text-crimson">+</span>
@@ -926,7 +931,7 @@ export default function Signup() {
                     Years of Integrity
                   </div>
                 </div>
-                <div className="pl-4 border-l border-white/[0.08]">
+                <div className="pl-4 border-l border-hairline">
                   <div className="font-headline text-[32px] font-extrabold text-ivory tracking-tight leading-none mb-1.5">
                     62
                   </div>
@@ -938,7 +943,7 @@ export default function Signup() {
 
               {/* Elena Rostova Byline */}
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full overflow-hidden bg-graphite border border-white/15 ring-2 ring-crimson/30 shrink-0">
+                <div className="w-14 h-14 rounded-full overflow-hidden bg-graphite border border-hairline-strong ring-2 ring-crimson/30 shrink-0">
                   <img
                     src="/images/editor-elena.png"
                     alt="Elena Rostova, Executive Editor"
@@ -957,21 +962,21 @@ export default function Signup() {
             </div>
 
             {/* Newsroom Live Pulse Card */}
-            <div className="group bg-carbon border border-white/[0.08] p-6">
-              <div className="relative w-full h-48 mb-5 overflow-hidden bg-well border border-white/[0.06]">
+            <div className="group bg-carbon border border-hairline p-6">
+              <div className="relative w-full h-48 mb-5 overflow-hidden bg-well border border-hairline">
                 <img
                   src="/images/newsroom-night.png"
                   alt="TimesNow midnight investigative newsroom floor"
                   className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-obsidian/95 via-obsidian/40 to-transparent flex items-end justify-between p-4">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07080B]/95 via-[#07080B]/40 to-transparent flex items-end justify-between p-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-crimson animate-live-pulse" />
-                    <span className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-ivory">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48] animate-live-pulse" />
+                    <span className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-[#F4F1EA]">
                       Newsroom Live Dispatch Active
                     </span>
                   </div>
-                  <span className="font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan">
+                  <span className="font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-[#38BDF8]">
                     NYC • LDN • TYO
                   </span>
                 </div>
@@ -1009,7 +1014,7 @@ export default function Signup() {
             </div>
 
             {/* Editorial Guarantee Stamp */}
-            <div className="p-4 bg-graphite/80 border border-white/[0.08] flex items-center justify-between gap-3">
+            <div className="p-4 bg-graphite/80 border border-hairline flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="material-symbols-outlined text-cyan text-[22px]">
                   policy
@@ -1029,8 +1034,8 @@ export default function Signup() {
         </div>
       </main>
 
-      {/* 4. Dark Editorial Footer */}
-      <footer className="relative z-10 bg-carbon/80 border-t border-white/[0.08] mt-12">
+      {/* 4. Broadsheet Editorial Footer */}
+      <footer className="relative z-10 bg-carbon/80 border-t border-hairline mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 flex flex-col items-center text-center">
           <Link
             to="/signup"
