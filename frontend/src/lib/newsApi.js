@@ -31,18 +31,21 @@ export function getSentimentMeta(dispatch) {
   if (label === 'Constructive') {
     return {
       label: 'Constructive',
-      badgeClass: 'text-emerald border-emerald/30 bg-emerald/10',
+      badgeClass: 'text-emerald border-emerald/35 bg-emerald/10',
+      photoBadgeClass: 'text-[#10B981] border-[#10B981]/40 bg-[#07080B]/85',
     };
   }
   if (label === 'Critical') {
     return {
       label: 'Critical',
       badgeClass: 'text-crimson-hover border-crimson/35 bg-crimson/10',
+      photoBadgeClass: 'text-[#FB7185] border-[#E11D48]/45 bg-[#07080B]/85',
     };
   }
   return {
     label: 'Neutral',
-    badgeClass: 'text-ash border-white/10 bg-well/80',
+    badgeClass: 'text-ash border-hairline-strong bg-well/80',
+    photoBadgeClass: 'text-[#D1D5DB] border-white/15 bg-[#07080B]/85',
   };
 }
 
