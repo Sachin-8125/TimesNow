@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTheme } from '../../context/ThemeContext';
 import { getSentimentMeta } from '../../lib/newsApi';
 import {
   ArrowForwardIcon,
@@ -9,10 +10,10 @@ import {
   VerifiedUserIcon,
 } from './DashboardIcons';
 
-function formatLastLogin(value) {
-  if (!value) return 'Current Night Session';
+function formatLastLogin(value, editionName = 'Night') {
+  if (!value) return `Current ${editionName} Session`;
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'Current Night Session';
+  if (Number.isNaN(parsed.getTime())) return `Current ${editionName} Session`;
   return `${parsed.toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -32,6 +33,7 @@ export function ArchiveAndPassStrip({
   onSelectSection,
   onRefreshSession,
 }) {
+  const { isLight } = useTheme();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [sessionStatus, setSessionStatus] = useState(null);
 
@@ -73,7 +75,8 @@ export function ArchiveAndPassStrip({
     };
   }, [dispatches]);
 
-  const subscriberName = user?.name?.trim() || 'Night Edition Subscriber';
+  const editionName = isLight ? 'Morning' : 'Night';
+  const subscriberName = user?.name?.trim() || `${editionName} Edition Subscriber`;
   const subscriberEmail = user?.email?.trim() || 'Authenticated Press Pass';
   const subscriberRole = (user?.role || 'subscriber').toUpperCase();
 
@@ -111,9 +114,9 @@ export function ArchiveAndPassStrip({
       className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch pt-2"
     >
       {/* Left 7 Columns — Live WorldNewsAPI Edition Digest */}
-      <div className="lg:col-span-7 bg-carbon border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between">
+      <div className="lg:col-span-7 bg-carbon border border-hairline p-6 sm:p-8 flex flex-col justify-between">
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08] mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline mb-5">
             <div className="flex items-center gap-2.5">
               <GlobeIcon className="w-[18px] h-[18px] text-cyan" />
               <h2
@@ -139,7 +142,7 @@ export function ArchiveAndPassStrip({
               <div className="h-28 bg-well" />
             </div>
           ) : digest.total === 0 ? (
-            <div className="bg-well border border-white/[0.08] p-6 text-center">
+            <div className="bg-well border border-hairline p-6 text-center">
               <p className="font-body text-[14px] text-ash leading-relaxed">
                 No live dispatches are currently loaded for the{' '}
                 <span className="text-ivory font-medium">{selectedCountry}</span>{' '}
@@ -151,7 +154,7 @@ export function ArchiveAndPassStrip({
             <>
               {/* Live Sentiment & Coverage Telemetry */}
               <div className="grid grid-cols-3 gap-3 mb-5">
-                <div className="bg-well border border-white/[0.08] p-3.5">
+                <div className="bg-well border border-hairline p-3.5">
                   <div className="font-headline text-[24px] font-extrabold text-emerald leading-none mb-1.5">
                     {digest.sentimentCounts.Constructive}
                   </div>
@@ -159,7 +162,7 @@ export function ArchiveAndPassStrip({
                     Constructive
                   </div>
                 </div>
-                <div className="bg-well border border-white/[0.08] p-3.5">
+                <div className="bg-well border border-hairline p-3.5">
                   <div className="font-headline text-[24px] font-extrabold text-ivory leading-none mb-1.5">
                     {digest.sentimentCounts.Neutral}
                   </div>
@@ -167,7 +170,7 @@ export function ArchiveAndPassStrip({
                     Neutral Tone
                   </div>
                 </div>
-                <div className="bg-well border border-white/[0.08] p-3.5">
+                <div className="bg-well border border-hairline p-3.5">
                   <div className="font-headline text-[24px] font-extrabold text-crimson-hover leading-none mb-1.5">
                     {digest.sentimentCounts.Critical}
                   </div>
@@ -188,7 +191,7 @@ export function ArchiveAndPassStrip({
                       key={deskName}
                       type="button"
                       onClick={() => onSelectSection?.(deskName)}
-                      className="min-h-[34px] px-2.5 py-1 bg-well hover:bg-graphite border border-white/[0.08] hover:border-cyan/50 font-label text-[10px] font-bold uppercase tracking-[0.1em] text-ivory/90 hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                      className="min-h-[34px] px-2.5 py-1 bg-well hover:bg-graphite border border-hairline hover:border-cyan/50 font-label text-[10px] font-bold uppercase tracking-[0.1em] text-ivory/90 hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                     >
                       {deskName} ({count})
                     </button>
@@ -197,7 +200,7 @@ export function ArchiveAndPassStrip({
               )}
 
               {/* Top Live Wire Highlights */}
-              <div className="divide-y divide-white/[0.06] bg-well border border-white/[0.08] px-4 sm:px-5">
+              <div className="divide-y divide-hairline bg-well border border-hairline px-4 sm:px-5">
                 {digest.highlights.map((item) => (
                   <div
                     key={item.id}
@@ -240,7 +243,7 @@ export function ArchiveAndPassStrip({
       <aside
         id="press-pass-panel"
         aria-labelledby="press-pass-heading"
-        className="lg:col-span-5 relative bg-carbon border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between overflow-hidden"
+        className="lg:col-span-5 relative bg-carbon border border-hairline p-6 sm:p-8 flex flex-col justify-between overflow-hidden"
       >
         <div
           aria-hidden="true"
@@ -262,7 +265,7 @@ export function ArchiveAndPassStrip({
           </div>
 
           {/* Subscriber Identity Block */}
-          <div className="bg-well border border-white/[0.08] p-4 mb-5">
+          <div className="bg-well border border-hairline p-4 mb-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-headline text-[21px] font-bold text-ivory truncate">
@@ -277,16 +280,16 @@ export function ArchiveAndPassStrip({
               </span>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 font-label text-[11px] text-ash">
+            <div className="mt-4 pt-3 border-t border-hairline flex items-center justify-between gap-2 font-label text-[11px] text-ash">
               <span className="uppercase tracking-[0.08em]">Last Verified</span>
               <span className="text-ivory font-semibold">
-                {formatLastLogin(user?.lastLoginAt)}
+                {formatLastLogin(user?.lastLoginAt, editionName)}
               </span>
             </div>
           </div>
 
           {/* Security Telemetry Row */}
-          <div className="grid grid-cols-2 gap-4 py-4 border-y border-white/[0.08] mb-5">
+          <div className="grid grid-cols-2 gap-4 py-4 border-y border-hairline mb-5">
             <div>
               <div className="font-headline text-[22px] sm:text-[24px] font-extrabold text-ivory tracking-tight leading-none mb-1.5">
                 TLS 1.3
@@ -295,7 +298,7 @@ export function ArchiveAndPassStrip({
                 Transport Guard
               </div>
             </div>
-            <div className="pl-4 border-l border-white/[0.08]">
+            <div className="pl-4 border-l border-hairline">
               <div className="font-headline text-[22px] sm:text-[24px] font-extrabold text-emerald tracking-tight leading-none mb-1.5">
                 HttpOnly
               </div>
@@ -329,7 +332,7 @@ export function ArchiveAndPassStrip({
             type="button"
             onClick={handleVerifySession}
             disabled={isRefreshing}
-            className="min-h-[44px] w-full py-3 px-4 bg-graphite hover:bg-white/10 border border-white/15 hover:border-cyan/60 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-ivory transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+            className="min-h-[44px] w-full py-3 px-4 bg-graphite hover:bg-tint-hover border border-hairline-strong hover:border-cyan/60 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-ivory transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
           >
             {isRefreshing ? (
               <>
