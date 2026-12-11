@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '../../context/ThemeContext';
 import { getSentimentMeta } from '../../lib/newsApi';
 import {
   BookmarkAddedIcon,
@@ -17,6 +18,7 @@ export function ReadingRoomDrawer({
   onToggleSave,
   onClose,
 }) {
+  const { isLight } = useTheme();
   const [fontScale, setFontScale] = useState('standard');
   const [copyState, setCopyState] = useState(null);
   const closeButtonRef = useRef(null);
@@ -104,13 +106,13 @@ export function ReadingRoomDrawer({
         type="button"
         aria-label="Close reading room"
         onClick={onClose}
-        className="fixed inset-0 bg-obsidian/80 backdrop-blur-sm cursor-pointer"
+        className="fixed inset-0 bg-[#07080B]/65 backdrop-blur-sm cursor-pointer"
       />
 
       {/* Slide-over Broadsheet Panel */}
-      <aside className="relative z-10 w-full max-w-2xl bg-carbon border-l border-white/[0.1] shadow-[0_0_80px_rgba(0,0,0,0.85)] flex flex-col h-full animate-slide-in-right">
+      <aside className="relative z-10 w-full max-w-2xl bg-carbon border-l border-hairline-strong drawer-panel-shadow flex flex-col h-full animate-slide-in-right">
         {/* Top Utility Toolbar */}
-        <div className="shrink-0 px-5 sm:px-8 py-3.5 bg-obsidian/95 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-5 sm:px-8 py-3.5 bg-obsidian/95 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-2 h-2 rounded-full bg-crimson animate-live-pulse shrink-0" />
             <span className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-hover truncate">
@@ -129,7 +131,7 @@ export function ReadingRoomDrawer({
             <div
               role="group"
               aria-label="Reading text size"
-              className="inline-flex border border-white/[0.1] bg-well"
+              className="inline-flex border border-hairline bg-well"
             >
               <button
                 type="button"
@@ -147,7 +149,7 @@ export function ReadingRoomDrawer({
                 type="button"
                 onClick={() => setFontScale('large')}
                 aria-pressed={fontScale === 'large'}
-                className={`min-h-[38px] px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-[0.1em] border-l border-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                className={`min-h-[38px] px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-[0.1em] border-l border-hairline transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   fontScale === 'large'
                     ? 'bg-graphite text-cyan'
                     : 'text-ash hover:text-ivory'
@@ -162,7 +164,7 @@ export function ReadingRoomDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close Reading Room Drawer"
-              className="w-10 h-10 flex items-center justify-center border border-white/15 bg-well hover:bg-graphite hover:border-crimson/60 text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+              className="w-10 h-10 flex items-center justify-center border border-hairline-strong bg-well hover:bg-graphite hover:border-crimson/60 text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
             >
               <CloseIcon className="w-[18px] h-[18px]" />
             </button>
@@ -172,13 +174,13 @@ export function ReadingRoomDrawer({
         {/* Scrollable Editorial Body */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-7 space-y-6">
           {/* Dateline, Source Country, Sentiment & Read Time */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] text-ash">
                 {dispatch.dateline || `${dispatch.bureau} • ${dispatch.timestamp}`}
               </span>
               {dispatch.sourceCountry && (
-                <span className="px-2 py-0.5 bg-well border border-white/10 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory">
+                <span className="px-2 py-0.5 bg-well border border-hairline font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory">
                   {dispatch.sourceCountry}
                 </span>
               )}
@@ -209,7 +211,7 @@ export function ReadingRoomDrawer({
           )}
 
           {/* Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-hairline">
             <div className="font-label text-[11px] uppercase tracking-[0.08em] text-ash">
               {dispatch.author || `TimesNow ${dispatch.bureau} Desk`}
             </div>
@@ -222,7 +224,7 @@ export function ReadingRoomDrawer({
                 className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 border font-label text-[11px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   isSaved
                     ? 'bg-crimson/15 border-crimson/60 text-crimson-hover'
-                    : 'bg-well border-white/15 text-ivory hover:border-cyan/60 hover:text-cyan'
+                    : 'bg-well border-hairline-strong text-ivory hover:border-cyan/60 hover:text-cyan'
                 }`}
               >
                 {isSaved ? (
@@ -236,7 +238,7 @@ export function ReadingRoomDrawer({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-well border border-white/15 hover:border-white/30 font-label text-[11px] font-bold uppercase tracking-[0.1em] text-ash hover:text-ivory whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-well border border-hairline-strong hover:border-cyan/50 font-label text-[11px] font-bold uppercase tracking-[0.1em] text-ash hover:text-ivory whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <LinkIcon className="w-[15px] h-[15px]" />
                 <span>Copy Dispatch Link</span>
@@ -268,7 +270,7 @@ export function ReadingRoomDrawer({
 
           {/* Editorial Photography with Resilient Fallback */}
           {dispatch.image && (
-            <figure className="border border-white/[0.08] bg-well overflow-hidden">
+            <figure className="border border-hairline bg-well overflow-hidden">
               <div className="aspect-[16/9] w-full overflow-hidden">
                 <DispatchImage
                   src={dispatch.image}
@@ -278,8 +280,8 @@ export function ReadingRoomDrawer({
                   className="w-full h-full object-cover"
                 />
               </div>
-              <figcaption className="px-4 py-2.5 border-t border-white/[0.06] font-label text-[10px] uppercase tracking-[0.1em] text-ash">
-                TimesNow Nocturnal Wire Photography • {dispatch.bureau}
+              <figcaption className="px-4 py-2.5 border-t border-hairline font-label text-[10px] uppercase tracking-[0.1em] text-ash">
+                TimesNow {isLight ? 'Morning' : 'Nocturnal'} Wire Photography • {dispatch.bureau}
                 {dispatch.sourceCountry ? ` • ${dispatch.sourceCountry}` : ''}
               </figcaption>
             </figure>
@@ -287,7 +289,7 @@ export function ReadingRoomDrawer({
 
           {/* Key Intelligence Takeaway Box */}
           {dispatch.keyPoints?.length > 0 && (
-            <div className="bg-well border border-white/[0.08] border-l-4 border-l-cyan p-5 space-y-2.5">
+            <div className="bg-well border border-hairline border-l-4 border-l-cyan p-5 space-y-2.5">
               <div className="flex items-center gap-2 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-cyan">
                 <SummarizeIcon className="w-4 h-4" />
                 <span>Key Intelligence Brief</span>
@@ -329,14 +331,14 @@ export function ReadingRoomDrawer({
         </div>
 
         {/* Drawer Footer */}
-        <div className="shrink-0 px-5 sm:px-8 py-4 bg-obsidian/95 border-t border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-5 sm:px-8 py-4 bg-obsidian/95 border-t border-hairline flex items-center justify-between gap-3">
           <span className="font-label text-[11px] uppercase tracking-[0.1em] text-muted-slate">
             TimesNow Reader Compact • Zero Trackers
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 py-2 bg-graphite hover:bg-white/10 border border-white/15 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+            className="min-h-[40px] px-4 py-2 bg-graphite hover:bg-tint-hover border border-hairline-strong font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
           >
             Return to Desk
           </button>
