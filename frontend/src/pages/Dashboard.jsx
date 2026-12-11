@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { GLOBAL_BUREAUS, MASTHEAD_SECTIONS } from '../data/deskConfig';
+import { ThemeToggle } from '../components/ThemeToggle';
 import {
   EDITION_BUREAUS,
   fetchNewsFeed,
@@ -94,6 +96,7 @@ function isCanceledRequest(error) {
 
 export default function Dashboard() {
   const { user, logout, refreshSession } = useAuth();
+  const { isLight } = useTheme();
   const navigate = useNavigate();
 
   const searchInputRef = useRef(null);
@@ -462,14 +465,14 @@ export default function Dashboard() {
 
   return (
     <div className="relative min-h-screen bg-obsidian text-ivory font-body overflow-x-hidden flex flex-col">
-      {/* Ambient Nocturnal Background Layers */}
+      {/* Ambient Broadsheet Background Layers */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 newsprint-grid opacity-75"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_55%_at_25%_14%,rgba(17,21,32,0.92),transparent_70%),radial-gradient(circle_at_85%_20%,rgba(225,29,72,0.09),transparent_42%),radial-gradient(circle_at_15%_80%,rgba(56,189,248,0.06),transparent_45%)]"
+        className="pointer-events-none fixed inset-0 ambient-glow"
       />
 
       {/* 1. Top Dual-Track Breaking Wire Bar */}
@@ -477,15 +480,15 @@ export default function Dashboard() {
         id="top-wire"
         role="region"
         aria-label="Live breaking news wire"
-        className="relative z-40 bg-gradient-to-r from-[#17070D] via-[#0E0A10] to-[#17070D] border-b border-crimson/35"
+        className="relative z-40 wire-bar-surface border-b border-crimson/35"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-10 flex items-center gap-4 overflow-hidden">
-          <div className="flex items-center gap-2.5 shrink-0 pr-3 border-r border-white/15">
+          <div className="flex items-center gap-2.5 shrink-0 pr-3 border-r border-hairline-strong">
             <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-hover">
               <span className="w-2 h-2 rounded-full bg-crimson animate-live-pulse" />
               LIVE WIRE
             </span>
-            <span className="hidden sm:inline-block bg-crimson text-ivory px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
+            <span className="hidden sm:inline-block bg-crimson text-on-crimson px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
               {selectedCountry} Edition
             </span>
           </div>
@@ -531,7 +534,7 @@ export default function Dashboard() {
       </div>
 
       {/* 2. Sticky Authenticated Masthead */}
-      <header className="sticky top-0 z-30 bg-obsidian/92 backdrop-blur-md border-b border-white/[0.08] animate-slide-down">
+      <header className="sticky top-0 z-30 bg-obsidian/92 backdrop-blur-md border-b border-hairline animate-slide-down">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-2">
           <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-4">
             {/* Wordmark & Live Edition */}
@@ -544,7 +547,7 @@ export default function Dashboard() {
               </Link>
               <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 border border-crimson/40 bg-crimson/10 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-crimson-hover shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-crimson animate-live-pulse" />
-                Night Edition
+                {isLight ? 'Morning Edition' : 'Night Edition'}
               </span>
               <span className="hidden xl:inline-block font-label text-[11px] uppercase tracking-[0.1em] text-muted-slate whitespace-nowrap">
                 Vol. CXIV • {formatUtcClock(now)} UTC
@@ -567,7 +570,7 @@ export default function Dashboard() {
                 className={`min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 border font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   searchOpen || normalizedQuery
                     ? 'border-cyan/60 bg-cyan/10 text-cyan'
-                    : 'border-white/15 bg-carbon text-ash hover:text-ivory hover:border-white/30'
+                    : 'border-hairline-strong bg-carbon text-ash hover:text-ivory hover:border-cyan/50'
                 }`}
               >
                 {searchOpen ? (
@@ -595,7 +598,7 @@ export default function Dashboard() {
                 className={`min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 border font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   activeSection === 'Saved Dossier'
                     ? 'border-crimson/70 bg-crimson/15 text-ivory'
-                    : 'border-white/15 bg-carbon text-ash hover:text-ivory hover:border-white/30'
+                    : 'border-hairline-strong bg-carbon text-ash hover:text-ivory hover:border-cyan/50'
                 }`}
               >
                 <BookmarkIcon
@@ -605,12 +608,15 @@ export default function Dashboard() {
                 <span>Saved ({savedDossier.length})</span>
               </button>
 
+              {/* Theme Mode Toggle */}
+              <ThemeToggle />
+
               {/* Subscriber Press Pass Chip */}
               <button
                 type="button"
                 onClick={() => scrollToElement('press-pass-panel')}
                 title="View Subscriber Press Pass & Session Integrity"
-                className="hidden lg:inline-flex min-h-[40px] items-center gap-2 px-3 py-1.5 bg-well border border-white/[0.1] hover:border-cyan/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="hidden lg:inline-flex min-h-[40px] items-center gap-2 px-3 py-1.5 bg-well border border-hairline-strong hover:border-cyan/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald shrink-0" />
                 <span className="font-body text-[12px] font-medium text-ivory max-w-[130px] truncate">
@@ -626,7 +632,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
-                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-carbon hover:bg-crimson/15 border border-white/15 hover:border-crimson/60 font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-carbon hover:bg-crimson/15 border border-hairline-strong hover:border-crimson/60 font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <LogoutIcon className="w-[14px] h-[14px] sm:w-[15px] sm:h-[15px] text-crimson-hover" />
                 <span>{isLoggingOut ? 'Signing Out' : 'Log out'}</span>
@@ -678,7 +684,7 @@ export default function Dashboard() {
                         setSearchQuery('');
                         setDebouncedQuery('');
                       }}
-                      className="min-h-[40px] px-3.5 py-2 bg-graphite hover:bg-white/10 border border-white/15 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                      className="min-h-[40px] px-3.5 py-2 bg-graphite hover:bg-tint-hover border border-hairline-strong font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                     >
                       Clear
                     </button>
@@ -691,7 +697,7 @@ export default function Dashboard() {
           {/* Section Navigation Row */}
           <nav
             aria-label="Editorial desk sections"
-            className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar pt-1 mt-2 border-t border-white/[0.06] pr-8 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]"
+            className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar pt-1 mt-2 border-t border-hairline pr-8 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]"
           >
             {MASTHEAD_SECTIONS.map((section) => {
               const isSelected = activeSection === section;
@@ -732,7 +738,7 @@ export default function Dashboard() {
           aria-label="Edition bureau and live wire telemetry"
           className="space-y-3"
         >
-          <div className="bg-carbon/90 border border-white/[0.08] px-3.5 sm:px-5 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3">
+          <div className="bg-carbon/90 border border-hairline px-3.5 sm:px-5 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3">
             {/* Edition Bureau Country Switcher */}
             <div className="flex items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
               <span className="inline-flex items-center gap-1.5 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-ash shrink-0">
@@ -743,7 +749,7 @@ export default function Dashboard() {
               <div
                 role="group"
                 aria-label="Select edition country bureau"
-                className="flex-1 sm:flex-initial grid grid-cols-5 sm:inline-flex border border-white/10 bg-well"
+                className="flex-1 sm:flex-initial grid grid-cols-5 sm:inline-flex border border-hairline bg-well"
               >
                 {EDITION_BUREAUS.map((bureau, idx) => {
                   const isActive = selectedCountry === bureau.code;
@@ -755,7 +761,7 @@ export default function Dashboard() {
                       aria-pressed={isActive}
                       title={`${bureau.label} Edition`}
                       className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
-                        idx > 0 ? 'border-l border-white/[0.08]' : ''
+                        idx > 0 ? 'border-l border-hairline' : ''
                       } ${
                         isActive
                           ? 'bg-cyan/15 text-cyan'
@@ -814,7 +820,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={handleSyncWire}
                 disabled={isSyncing}
-                className="min-h-[36px] shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-well hover:bg-graphite border border-white/15 hover:border-cyan/60 font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[36px] shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-well hover:bg-graphite border border-hairline-strong hover:border-cyan/60 font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.12em] text-ivory whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <SyncWireIcon
                   className={`w-3.5 h-3.5 text-cyan ${isSyncing ? 'animate-spin' : ''}`}
@@ -852,7 +858,7 @@ export default function Dashboard() {
                   type="button"
                   aria-label="Dismiss archive fallback notice"
                   onClick={() => setDismissedErrorKey(activeErrorKey)}
-                  className="w-8 h-8 flex items-center justify-center border border-white/15 hover:border-white/30 text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                  className="w-8 h-8 flex items-center justify-center border border-hairline-strong hover:border-cyan/50 text-ash hover:text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   <CloseIcon className="w-3.5 h-3.5" />
                 </button>
@@ -866,19 +872,19 @@ export default function Dashboard() {
           aria-labelledby="lead-dispatch-heading"
           className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-stretch"
         >
-          {/* Left 8 Columns — Lead Night Edition Dispatch */}
+          {/* Left 8 Columns — Lead Edition Dispatch */}
           {isLoadingTop && !topResult.lead ? (
             <div
-              aria-label="Loading lead night edition dispatch"
-              className="lg:col-span-8 bg-carbon border border-white/[0.08] overflow-hidden animate-pulse"
+              aria-label="Loading lead edition dispatch"
+              className="lg:col-span-8 bg-carbon border border-hairline overflow-hidden animate-pulse"
             >
-              <div className="aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full bg-well border-b border-white/[0.08]" />
+              <div className="aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full bg-well border-b border-hairline" />
               <div className="p-5 sm:p-7 space-y-4">
                 <div className="h-8 bg-graphite w-5/6" />
                 <div className="h-8 bg-graphite w-2/3" />
                 <div className="h-4 bg-well w-full" />
                 <div className="h-4 bg-well w-4/5" />
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-4 border-y border-white/[0.08]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-4 border-y border-hairline">
                   <div className="h-14 bg-well" />
                   <div className="h-14 bg-well" />
                   <div className="h-14 bg-well" />
@@ -890,10 +896,10 @@ export default function Dashboard() {
               </div>
             </div>
           ) : heroLead ? (
-            <article className="lg:col-span-8 bg-carbon border border-white/[0.08] flex flex-col justify-between overflow-hidden animate-fade-up">
+            <article className="lg:col-span-8 bg-carbon border border-hairline flex flex-col justify-between overflow-hidden animate-fade-up">
               <div>
-                {/* Cover Image with Nocturnal Scrim */}
-                <div className="relative aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full overflow-hidden bg-well border-b border-white/[0.08] group">
+                {/* Cover Image with Dark Editorial Scrim (Preserved in Light & Dark Modes) */}
+                <div className="relative aspect-[16/9] lg:aspect-auto lg:h-[300px] xl:h-[320px] w-full overflow-hidden bg-well border-b border-hairline group">
                   <DispatchImage
                     src={heroLead.image}
                     alt={heroLead.imageAlt || heroLead.headline}
@@ -902,34 +908,34 @@ export default function Dashboard() {
                     loading="eager"
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/50 to-transparent flex flex-col justify-between p-4 sm:p-6">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07080B] via-[#07080B]/55 to-transparent flex flex-col justify-between p-4 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 px-3 py-1 bg-obsidian/85 border border-crimson/50 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-crimson-hover">
-                        <span className="w-1.5 h-1.5 rounded-full bg-crimson animate-live-pulse" />
-                        Lead Night Edition
+                      <span className="inline-flex items-center gap-2 px-3 py-1 bg-[#07080B]/85 border border-[#E11D48]/50 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-[#FB7185]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-live-pulse" />
+                        {isLight ? 'Lead Morning Edition' : 'Lead Night Edition'}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
                         {heroLead.sourceCountry && (
-                          <span className="px-2 py-1 bg-obsidian/85 border border-white/10 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory">
+                          <span className="px-2 py-1 bg-[#07080B]/85 border border-white/15 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#F4F1EA]">
                             {heroLead.sourceCountry}
                           </span>
                         )}
                         {heroLead.isLive && leadSentiment && (
                           <span
-                            className={`px-2 py-1 border font-label text-[10px] font-bold uppercase tracking-[0.12em] ${leadSentiment.badgeClass}`}
+                            className={`px-2 py-1 border font-label text-[10px] font-bold uppercase tracking-[0.12em] ${leadSentiment.photoBadgeClass}`}
                           >
                             {leadSentiment.label}
                           </span>
                         )}
-                        <span className="px-2.5 py-1 bg-obsidian/85 border border-white/15 font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan">
+                        <span className="px-2.5 py-1 bg-[#07080B]/85 border border-white/15 font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-[#38BDF8]">
                           {heroLead.readTime}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory/90">
-                      <span className="text-cyan">{heroLead.bureau}</span>
-                      <span aria-hidden="true" className="text-muted-slate">
+                    <div className="flex flex-wrap items-center gap-2.5 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-[#F4F1EA]/90">
+                      <span className="text-[#38BDF8]">{heroLead.bureau}</span>
+                      <span aria-hidden="true" className="text-[#9CA3AF]">
                         •
                       </span>
                       <span>{heroLead.dateline}</span>
@@ -952,13 +958,13 @@ export default function Dashboard() {
 
                   {/* Key Takeaway Metadata Strip */}
                   {heroLead.keyPoints?.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3.5 border-y border-white/[0.08] mb-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3.5 border-y border-hairline mb-5">
                       {heroLead.keyPoints.slice(0, 3).map((point, index) => (
                         <div
                           key={`${heroLead.id}-kp-${index}`}
                           className={
                             index > 0
-                              ? 'sm:pl-4 sm:border-l sm:border-white/[0.08]'
+                              ? 'sm:pl-4 sm:border-l sm:border-hairline'
                               : ''
                           }
                         >
@@ -979,7 +985,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => setActiveDispatch(heroLead)}
-                        className="min-h-[44px] group relative overflow-hidden px-5 sm:px-6 py-3 bg-crimson hover:bg-crimson-hover text-ivory font-label text-[11px] font-bold uppercase tracking-[0.14em] shadow-[0_10px_30px_-10px_rgba(225,29,72,0.6)] transition-all flex items-center gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-carbon"
+                        className="min-h-[44px] group relative overflow-hidden px-5 sm:px-6 py-3 bg-crimson hover:bg-crimson-hover text-on-crimson font-label text-[11px] font-bold uppercase tracking-[0.14em] shadow-[0_10px_30px_-10px_rgba(225,29,72,0.5)] transition-all flex items-center gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-carbon"
                       >
                         <span
                           aria-hidden="true"
@@ -996,7 +1002,7 @@ export default function Dashboard() {
                         className={`min-h-[44px] px-4 py-3 border font-label text-[11px] font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                           isLeadSaved
                             ? 'bg-crimson/15 border-crimson/60 text-crimson-hover'
-                            : 'bg-well border-white/15 text-ivory hover:border-cyan/60 hover:text-cyan'
+                            : 'bg-well border-hairline-strong text-ivory hover:border-cyan/60 hover:text-cyan'
                         }`}
                       >
                         {isLeadSaved ? (
@@ -1018,7 +1024,7 @@ export default function Dashboard() {
               </div>
             </article>
           ) : (
-            <div className="lg:col-span-8 bg-carbon border border-white/[0.08] p-8 sm:p-10 flex flex-col items-start justify-center">
+            <div className="lg:col-span-8 bg-carbon border border-hairline p-8 sm:p-10 flex flex-col items-start justify-center">
               <span className="inline-flex items-center gap-2 px-3 py-1 bg-amber/10 border border-amber/40 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-amber mb-4">
                 Live Wire Standby
               </span>
@@ -1035,7 +1041,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={handleSyncWire}
                 disabled={isSyncing}
-                className="min-h-[44px] px-5 py-3 bg-crimson hover:bg-crimson-hover text-ivory font-label text-[11px] font-bold uppercase tracking-[0.14em] transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[44px] px-5 py-3 bg-crimson hover:bg-crimson-hover text-on-crimson font-label text-[11px] font-bold uppercase tracking-[0.14em] transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <SyncWireIcon className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
                 <span>Retry Live Wire</span>
@@ -1043,19 +1049,19 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* Right 4 Columns — Live Night Wire & Global Bureau Pulse */}
+          {/* Right 4 Columns — Live Wire & Global Bureau Pulse */}
           <aside
-            aria-label="Live Night Wire and Global Bureau Telemetry"
+            aria-label="Live Wire and Global Bureau Telemetry"
             className="lg:col-span-4 flex flex-col gap-6 animate-slide-in-right"
           >
             {/* Chronological Live Wire */}
-            <div className="bg-carbon border border-white/[0.08] p-5 sm:p-6 flex-1 flex flex-col justify-between">
+            <div className="bg-carbon border border-hairline p-5 sm:p-6 flex-1 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-white/[0.08]">
+                <div className="flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-hairline">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-crimson animate-live-pulse" />
                     <h2 className="font-label text-[11px] font-bold uppercase tracking-[0.16em] text-crimson-hover">
-                      Live Night Wire
+                      {isLight ? 'Live Morning Wire' : 'Live Night Wire'}
                     </h2>
                   </div>
                   <span className="font-label text-[10px] font-semibold uppercase tracking-[0.1em] text-ash">
@@ -1066,20 +1072,20 @@ export default function Dashboard() {
                 {isLoadingTop && topResult.wire.length === 0 ? (
                   <div className="space-y-4 animate-pulse">
                     {[0, 1, 2, 3, 4].map((slot) => (
-                      <div key={slot} className="space-y-2 py-2 border-b border-white/[0.06] last:border-b-0">
+                      <div key={slot} className="space-y-2 py-2 border-b border-hairline last:border-b-0">
                         <div className="h-3 w-28 bg-well" />
                         <div className="h-4 w-full bg-graphite" />
                       </div>
                     ))}
                   </div>
                 ) : heroWire.length > 0 ? (
-                  <div className="divide-y divide-white/[0.06]">
+                  <div className="divide-y divide-hairline">
                     {heroWire.map((entry) => (
                       <button
                         key={entry.id}
                         type="button"
                         onClick={() => handleOpenById(entry.dispatchId)}
-                        className="group w-full text-left py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3 cursor-pointer hover:bg-white/[0.02] px-2 -mx-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                        className="group w-full text-left py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3 cursor-pointer hover:bg-tint-hover px-2 -mx-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5 mb-1">
@@ -1100,7 +1106,7 @@ export default function Dashboard() {
                               {entry.timestamp}
                             </span>
                             {entry.sourceCountry && (
-                              <span className="px-1.5 py-0.5 bg-well border border-white/10 font-label text-[9px] font-bold uppercase tracking-[0.1em] text-ivory/80">
+                              <span className="px-1.5 py-0.5 bg-well border border-hairline font-label text-[9px] font-bold uppercase tracking-[0.1em] text-ivory/80">
                                 {entry.sourceCountry}
                               </span>
                             )}
@@ -1114,7 +1120,7 @@ export default function Dashboard() {
                     ))}
                   </div>
                 ) : (
-                  <div className="bg-well border border-white/[0.08] p-4 text-center">
+                  <div className="bg-well border border-hairline p-4 text-center">
                     <p className="font-body text-[13px] text-ash leading-relaxed">
                       No live wire headlines available for the {selectedCountry} bureau.
                     </p>
@@ -1131,7 +1137,7 @@ export default function Dashboard() {
                     block: 'start',
                   });
                 }}
-                className="mt-4 min-h-[40px] pt-3.5 border-t border-white/[0.08] w-full flex items-center justify-between font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ash hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="mt-4 min-h-[40px] pt-3.5 border-t border-hairline w-full flex items-center justify-between font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ash hover:text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <span>Filter All Live Updates</span>
                 <ArrowDownwardIcon className="w-4 h-4" />
@@ -1139,8 +1145,8 @@ export default function Dashboard() {
             </div>
 
             {/* Global Bureau Telemetry Strip */}
-            <div className="bg-carbon border border-white/[0.08] p-5">
-              <div className="flex items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-white/[0.08]">
+            <div className="bg-carbon border border-hairline p-5">
+              <div className="flex items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-hairline">
                 <h2 className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-cyan">
                   Global Bureau Pulse
                 </h2>
@@ -1153,7 +1159,7 @@ export default function Dashboard() {
                 {GLOBAL_BUREAUS.map((bureau) => (
                   <div
                     key={bureau.code}
-                    className="bg-well border border-white/[0.07] px-3 py-2.5 flex flex-col gap-1"
+                    className="bg-well border border-hairline px-3 py-2.5 flex flex-col gap-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-ivory">
@@ -1183,7 +1189,7 @@ export default function Dashboard() {
           className="space-y-6 pt-2"
         >
           {/* Section Header & Active Filter Summary */}
-          <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-white/[0.08]">
+          <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-hairline">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="w-2 h-2 bg-cyan inline-block" />
@@ -1214,7 +1220,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="min-h-[38px] px-3 py-1.5 bg-well hover:bg-graphite border border-white/15 font-label text-[10px] font-bold uppercase tracking-[0.12em] text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                  className="min-h-[38px] px-3 py-1.5 bg-well hover:bg-graphite border border-hairline-strong font-label text-[10px] font-bold uppercase tracking-[0.12em] text-cyan transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   Reset Filters
                 </button>
@@ -1231,9 +1237,9 @@ export default function Dashboard() {
               {[0, 1, 2, 3].map((slot) => (
                 <div
                   key={slot}
-                  className="bg-carbon border border-white/[0.08] overflow-hidden animate-pulse"
+                  className="bg-carbon border border-hairline overflow-hidden animate-pulse"
                 >
-                  <div className="aspect-[16/9] w-full bg-well border-b border-white/[0.08]" />
+                  <div className="aspect-[16/9] w-full bg-well border-b border-hairline" />
                   <div className="p-5 sm:p-6 space-y-3">
                     <div className="h-3 w-32 bg-well" />
                     <div className="h-6 w-5/6 bg-graphite" />
@@ -1245,7 +1251,7 @@ export default function Dashboard() {
               ))}
             </div>
           ) : filteredDispatches.length === 0 ? (
-            <div className="bg-carbon border border-white/[0.08] p-8 sm:p-10 text-center max-w-2xl mx-auto">
+            <div className="bg-carbon border border-hairline p-8 sm:p-10 text-center max-w-2xl mx-auto">
               <div className="flex justify-center mb-3 text-muted-slate">
                 {activeSection === 'Saved Dossier' ? (
                   <BookmarkIcon className="w-9 h-9" />
@@ -1260,13 +1266,13 @@ export default function Dashboard() {
               </h3>
               <p className="font-body text-[15px] text-ash leading-relaxed mb-6">
                 {activeSection === 'Saved Dossier'
-                  ? 'Bookmark any dispatch from the Night Edition or Live Wire to store its full snapshot in your reading dossier.'
+                  ? `Bookmark any dispatch from the ${isLight ? 'Morning Edition' : 'Night Edition'} or Live Wire to store its full snapshot in your reading dossier.`
                   : 'Try clearing your wire query, switching edition countries, or returning to All Desks.'}
               </p>
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[44px] px-5 py-3 bg-crimson hover:bg-crimson-hover font-label text-[11px] font-bold uppercase tracking-[0.14em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[44px] px-5 py-3 bg-crimson hover:bg-crimson-hover font-label text-[11px] font-bold uppercase tracking-[0.14em] text-on-crimson transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 Browse All Desks
               </button>
@@ -1284,13 +1290,13 @@ export default function Dashboard() {
                     return (
                       <article
                         key={item.id}
-                        className={`group bg-carbon border border-white/[0.08] hover:border-white/20 transition-colors flex flex-col justify-between overflow-hidden ${
+                        className={`group bg-carbon border border-hairline hover:border-hairline-strong transition-colors flex flex-col justify-between overflow-hidden ${
                           spanFull ? 'md:col-span-2' : ''
                         }`}
                       >
                         <div>
                           <div
-                            className={`relative w-full overflow-hidden bg-well border-b border-white/[0.08] ${
+                            className={`relative w-full overflow-hidden bg-well border-b border-hairline ${
                               spanFull
                                 ? 'aspect-[16/9] md:aspect-[21/9]'
                                 : 'aspect-[16/9]'
@@ -1304,18 +1310,18 @@ export default function Dashboard() {
                               loading={idx < 2 ? 'eager' : 'lazy'}
                               className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-transparent to-transparent flex items-end justify-between gap-2 p-4">
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#07080B]/90 via-transparent to-transparent flex items-end justify-between gap-2 p-4">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan bg-obsidian/85 border border-cyan/30 px-2.5 py-1">
+                                <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-[#38BDF8] bg-[#07080B]/85 border border-[#38BDF8]/30 px-2.5 py-1">
                                   {item.bureau}
                                 </span>
                                 {item.sourceCountry && (
-                                  <span className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-ivory bg-obsidian/85 border border-white/10 px-2 py-1">
+                                  <span className="font-label text-[10px] font-bold uppercase tracking-[0.12em] text-[#F4F1EA] bg-[#07080B]/85 border border-white/15 px-2 py-1">
                                     {item.sourceCountry}
                                   </span>
                                 )}
                               </div>
-                              <span className="font-label text-[10px] font-medium uppercase tracking-[0.1em] text-ivory/90 bg-obsidian/85 border border-white/10 px-2.5 py-1">
+                              <span className="font-label text-[10px] font-medium uppercase tracking-[0.1em] text-[#F4F1EA]/90 bg-[#07080B]/85 border border-white/15 px-2.5 py-1">
                                 {item.timestamp} • {item.readTime}
                               </span>
                             </div>
@@ -1349,7 +1355,7 @@ export default function Dashboard() {
                           </div>
                         </div>
 
-                        <div className="px-4 sm:px-6 py-3.5 border-t border-white/[0.06] bg-well/40 flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="px-4 sm:px-6 py-3.5 border-t border-hairline bg-well/40 flex flex-wrap items-center justify-between gap-2.5">
                           <button
                             type="button"
                             onClick={() => setActiveDispatch(item)}
@@ -1371,7 +1377,7 @@ export default function Dashboard() {
                             className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border font-label text-[10px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                               isSaved
                                 ? 'bg-crimson/15 border-crimson/55 text-crimson-hover'
-                                : 'bg-well border-white/10 text-ash hover:text-ivory hover:border-white/25'
+                                : 'bg-well border-hairline-strong text-ash hover:text-ivory hover:border-cyan/50'
                             }`}
                           >
                             {isSaved ? (
@@ -1399,18 +1405,18 @@ export default function Dashboard() {
                     return (
                       <article
                         key={item.id}
-                        className={`group bg-carbon border border-white/[0.08] hover:border-white/20 transition-colors p-5 sm:p-6 flex flex-col justify-between ${
+                        className={`group bg-carbon border border-hairline hover:border-hairline-strong transition-colors p-5 sm:p-6 flex flex-col justify-between ${
                           spanFull ? 'md:col-span-2' : ''
                         }`}
                       >
                         <div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-white/[0.06]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-hairline">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-cyan">
                                 {item.bureau}
                               </span>
                               {item.sourceCountry && (
-                                <span className="px-1.5 py-0.5 bg-well border border-white/10 font-label text-[9px] font-bold uppercase tracking-[0.1em] text-ivory/85">
+                                <span className="px-1.5 py-0.5 bg-well border border-hairline font-label text-[9px] font-bold uppercase tracking-[0.1em] text-ivory/85">
                                   {item.sourceCountry}
                                 </span>
                               )}
@@ -1442,7 +1448,7 @@ export default function Dashboard() {
                           </p>
                         </div>
 
-                        <div className="pt-3.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="pt-3.5 border-t border-hairline flex flex-wrap items-center justify-between gap-2.5">
                           <button
                             type="button"
                             onClick={() => setActiveDispatch(item)}
@@ -1464,7 +1470,7 @@ export default function Dashboard() {
                             className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border font-label text-[10px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                               isSaved
                                 ? 'bg-crimson/15 border-crimson/55 text-crimson-hover'
-                                : 'bg-well border-white/10 text-ash hover:text-ivory hover:border-white/25'
+                                : 'bg-well border-hairline-strong text-ash hover:text-ivory hover:border-cyan/50'
                             }`}
                           >
                             {isSaved ? (
@@ -1502,8 +1508,8 @@ export default function Dashboard() {
         />
       </main>
 
-      {/* 6. Dark Editorial Footer */}
-      <footer className="relative z-10 bg-carbon/80 border-t border-white/[0.08] mt-12">
+      {/* 6. Broadsheet Editorial Footer */}
+      <footer className="relative z-10 bg-carbon/80 border-t border-hairline mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 flex flex-col items-center text-center">
           <Link
             to="/dashboard"
