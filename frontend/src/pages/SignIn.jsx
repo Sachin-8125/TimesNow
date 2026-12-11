@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 const BREAKING_DISPATCHES = [
   {
@@ -81,6 +83,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignIn() {
   const { login } = useAuth();
+  const { isLight } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const formSectionRef = useRef(null);
@@ -187,29 +190,29 @@ export default function SignIn() {
 
   return (
     <div className="relative min-h-screen bg-obsidian text-ivory font-body overflow-x-hidden flex flex-col">
-      {/* Ambient Nocturnal Background Layers */}
+      {/* Ambient Broadsheet Background Layers */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 newsprint-grid opacity-75"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_55%_at_25%_18%,rgba(17,21,32,0.92),transparent_70%),radial-gradient(circle_at_82%_24%,rgba(225,29,72,0.09),transparent_42%),radial-gradient(circle_at_15%_78%,rgba(56,189,248,0.06),transparent_45%)]"
+        className="pointer-events-none fixed inset-0 ambient-glow"
       />
 
       {/* 1. Seamless Dual-Track Breaking Wire Bar */}
       <div
         role="region"
         aria-label="Live breaking news wire"
-        className="relative z-50 bg-gradient-to-r from-[#17070D] via-[#0E0A10] to-[#17070D] border-b border-crimson/35"
+        className="relative z-50 wire-bar-surface border-b border-crimson/35"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-10 flex items-center gap-4 overflow-hidden">
-          <div className="flex items-center gap-2.5 shrink-0 pr-3 border-r border-white/15">
+          <div className="flex items-center gap-2.5 shrink-0 pr-3 border-r border-hairline-strong">
             <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-hover">
               <span className="w-2 h-2 rounded-full bg-crimson animate-live-pulse" />
               LIVE WIRE
             </span>
-            <span className="hidden sm:inline-block bg-crimson text-ivory px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
+            <span className="hidden sm:inline-block bg-crimson text-on-crimson px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-[0.12em]">
               Breaking News
             </span>
           </div>
@@ -242,24 +245,24 @@ export default function SignIn() {
         </div>
       </div>
 
-      {/* 2. Sticky Nocturnal Masthead */}
-      <header className="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-white/[0.08] animate-slide-down">
+      {/* 2. Sticky Broadsheet Masthead */}
+      <header className="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-hairline animate-slide-down">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-4 pb-3">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <Link
                 to="/signin"
-                className="font-headline text-[24px] sm:text-[34px] lg:text-[40px] font-extrabold tracking-[-0.02em] text-ivory hover:text-ivory/90 transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="font-headline text-[22px] sm:text-[34px] lg:text-[40px] font-extrabold tracking-[-0.02em] text-ivory hover:text-ivory/90 transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 TimesNow
               </Link>
               <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 border border-crimson/40 bg-crimson/10 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-crimson-hover shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-crimson animate-live-pulse" />
-                Night Edition
+                {isLight ? "Morning Edition" : "Night Edition"}
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 aria-label={
@@ -273,10 +276,10 @@ export default function SignIn() {
                   setSearchActive((prev) => !prev);
                   setSearchNotice(null);
                 }}
-                className={`w-9 h-9 flex items-center justify-center border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                className={`min-h-[38px] sm:min-h-[40px] w-[38px] sm:w-[40px] flex items-center justify-center border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   searchActive
                     ? "border-cyan/60 bg-cyan/10 text-cyan"
-                    : "border-white/10 bg-carbon text-ash hover:text-ivory hover:border-white/25"
+                    : "border-hairline-strong bg-carbon text-ash hover:text-ivory hover:border-cyan/50"
                 }`}
               >
                 <span className="material-symbols-outlined text-[19px]">
@@ -284,17 +287,19 @@ export default function SignIn() {
                 </span>
               </button>
 
+              <ThemeToggle />
+
               <Link
                 to="/signin"
                 aria-current="page"
-                className="font-label text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.12em] text-ivory px-3 py-1.5 bg-crimson/15 border border-crimson/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center font-label text-[10px] sm:text-[12px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-ivory px-2.5 sm:px-3 py-1.5 bg-crimson/15 border border-crimson/55 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 Sign In
               </Link>
 
               <Link
                 to="/signup"
-                className="bg-carbon hover:bg-graphite text-ivory font-label text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.14em] px-3.5 sm:px-5 py-2 border border-white/15 hover:border-crimson/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="min-h-[38px] sm:min-h-[40px] inline-flex items-center bg-carbon hover:bg-graphite text-ivory font-label text-[10px] sm:text-[12px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] px-2.5 sm:px-5 py-1.5 sm:py-2 border border-hairline-strong hover:border-crimson/60 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 Sign Up
               </Link>
@@ -329,7 +334,7 @@ export default function SignIn() {
                 </div>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-graphite hover:bg-white/10 border border-white/15 font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                  className="px-5 py-2.5 bg-graphite hover:bg-tint-hover border border-hairline-strong font-label text-[11px] font-bold uppercase tracking-[0.12em] text-ivory transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   Query Wire
                 </button>
@@ -345,7 +350,7 @@ export default function SignIn() {
           {/* Section Navigation Row with Narrow-Viewport Right-Edge Fade Mask */}
           <nav
             aria-label="News sections"
-            className="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar pt-3 mt-2 border-t border-white/[0.06] pr-8 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]"
+            className="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar pt-3 mt-2 border-t border-hairline pr-8 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]"
           >
             {MASTHEAD_SECTIONS.map((section) => {
               const isSelected = activeSection === section;
@@ -393,7 +398,7 @@ export default function SignIn() {
                 /
               </span>
               <span className="font-label text-[12px] font-semibold uppercase tracking-[0.1em] text-ash">
-                Vol. CXIV • Night Edition
+                Vol. CXIV • {isLight ? "Morning Edition" : "Night Edition"}
               </span>
             </div>
 
@@ -467,7 +472,7 @@ export default function SignIn() {
                 <button
                   type="button"
                   onClick={handleOAuthPreview}
-                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-white/10 hover:border-white/25 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-hairline-strong hover:border-cyan/50 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   <svg
                     className="w-4 h-4 shrink-0"
@@ -499,7 +504,7 @@ export default function SignIn() {
                 <button
                   type="button"
                   onClick={handleOAuthPreview}
-                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-white/10 hover:border-white/25 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                  className="flex-1 flex items-center justify-center gap-3 py-3.5 px-4 bg-carbon/90 hover:bg-graphite border border-hairline-strong hover:border-cyan/50 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                 >
                   <svg
                     className="w-4 h-4 shrink-0 fill-ivory"
@@ -544,7 +549,7 @@ export default function SignIn() {
               className="relative flex items-center justify-center mb-7 animate-fade-up"
               style={{ animationDelay: "280ms" }}
             >
-              <div className="w-full h-px bg-white/[0.08]" />
+              <div className="w-full h-px bg-hairline" />
               <span className="absolute bg-obsidian px-4 font-label text-[11px] font-bold uppercase tracking-[0.16em] text-ash whitespace-nowrap">
                 Or with email credentials
               </span>
@@ -638,7 +643,7 @@ export default function SignIn() {
                     className={`w-4 h-4 flex items-center justify-center border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-cyan peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-obsidian ${
                       keepSession
                         ? "bg-cyan border-cyan text-obsidian"
-                        : "bg-well border-well-border text-transparent group-hover:border-white/30"
+                        : "bg-well border-well-border text-transparent group-hover:border-cyan/60"
                     }`}
                   >
                     <span className="material-symbols-outlined text-[13px] font-bold">
@@ -671,7 +676,7 @@ export default function SignIn() {
                 }`}
               >
                 <div className="overflow-hidden">
-                  <div className="p-4 bg-carbon border border-white/[0.08] border-l-4 border-l-cyan flex flex-col gap-2.5">
+                  <div className="p-4 bg-carbon border border-hairline border-l-4 border-l-cyan flex flex-col gap-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <span className="material-symbols-outlined text-[18px] text-cyan">
@@ -727,7 +732,7 @@ export default function SignIn() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="group relative overflow-hidden w-full py-4 px-6 bg-crimson hover:bg-crimson-hover text-ivory font-label text-[12px] font-bold uppercase tracking-[0.14em] shadow-[0_10px_30px_-10px_rgba(225,29,72,0.65)] transition-all duration-200 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
+                className="group relative overflow-hidden w-full py-4 px-6 bg-crimson hover:bg-crimson-hover text-on-crimson font-label text-[12px] font-bold uppercase tracking-[0.14em] shadow-[0_10px_30px_-10px_rgba(225,29,72,0.5)] transition-all duration-200 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
               >
                 <span
                   aria-hidden="true"
@@ -769,27 +774,27 @@ export default function SignIn() {
             className="lg:col-span-6 flex flex-col space-y-6 animate-slide-in-right"
           >
             {/* 1. Midnight Dispatch Visual Card */}
-            <div className="group bg-carbon border border-white/[0.08] p-5 sm:p-6">
-              <div className="relative w-full h-52 sm:h-60 mb-5 overflow-hidden bg-well border border-white/[0.06]">
+            <div className="group bg-carbon border border-hairline p-5 sm:p-6">
+              <div className="relative w-full h-52 sm:h-60 mb-5 overflow-hidden bg-well border border-hairline">
                 <img
                   src="/images/press-desk-night.png"
                   alt="TimesNow nocturnal reading desk with folded broadsheet and global wire telemetry monitor"
                   className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-obsidian/95 via-obsidian/40 to-transparent flex items-end justify-between gap-3 p-4">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07080B]/95 via-[#07080B]/40 to-transparent flex items-end justify-between gap-3 p-4">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full bg-crimson animate-live-pulse shrink-0" />
-                    <span className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-ivory">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48] animate-live-pulse shrink-0" />
+                    <span className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-[#F4F1EA]">
                       NIGHT DESK ONLINE
                     </span>
                   </div>
-                  <span className="font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan whitespace-nowrap shrink-0">
+                  <span className="font-label text-[10px] font-semibold uppercase tracking-[0.12em] text-[#38BDF8] whitespace-nowrap shrink-0">
                     NYC • LDN • TYO
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-white/[0.08]">
+              <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-hairline">
                 <span className="font-label text-[11px] font-bold uppercase tracking-[0.16em] text-crimson-hover">
                   Tonight&apos;s Subscriber Briefings
                 </span>
@@ -798,13 +803,13 @@ export default function SignIn() {
                 </span>
               </div>
 
-              <div className="divide-y divide-white/[0.06]">
+              <div className="divide-y divide-hairline">
                 {TONIGHTS_BRIEFINGS.map((briefing) => (
                   <button
                     key={briefing.id}
                     type="button"
                     onClick={() => handleBriefingClick(briefing)}
-                    className="group/row w-full text-left py-3.5 first:pt-1 last:pb-1 flex items-start justify-between gap-4 cursor-pointer transition-colors hover:bg-white/[0.02] px-2 -mx-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                    className="group/row w-full text-left py-3.5 first:pt-1 last:pb-1 flex items-start justify-between gap-4 cursor-pointer transition-colors hover:bg-tint-hover px-2 -mx-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -837,7 +842,7 @@ export default function SignIn() {
 
                     <span
                       aria-hidden="true"
-                      className="mt-1 w-8 h-8 shrink-0 flex items-center justify-center border border-white/[0.08] bg-well text-ash group-hover/row:border-cyan/50 group-hover/row:text-cyan transition-all"
+                      className="mt-1 w-8 h-8 shrink-0 flex items-center justify-center border border-hairline bg-well text-ash group-hover/row:border-cyan/50 group-hover/row:text-cyan transition-all"
                     >
                       <span className="material-symbols-outlined text-[16px] group-hover/row:hidden">
                         lock
@@ -852,7 +857,7 @@ export default function SignIn() {
             </div>
 
             {/* 2. Security & Session Integrity Card */}
-            <div className="relative bg-carbon border border-white/[0.08] p-6 overflow-hidden">
+            <div className="relative bg-carbon border border-hairline p-6 overflow-hidden">
               <div
                 aria-hidden="true"
                 className="absolute top-0 left-0 w-1 h-full bg-cyan"
@@ -869,7 +874,7 @@ export default function SignIn() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 py-4 border-y border-white/[0.08] mb-4">
+              <div className="grid grid-cols-2 gap-4 py-4 border-y border-hairline mb-4">
                 <div>
                   <div className="font-headline text-[28px] sm:text-[32px] font-extrabold text-ivory tracking-tight leading-none mb-1.5">
                     1884
@@ -878,7 +883,7 @@ export default function SignIn() {
                     Archive Access
                   </div>
                 </div>
-                <div className="pl-4 border-l border-white/[0.08]">
+                <div className="pl-4 border-l border-hairline">
                   <div className="font-headline text-[28px] sm:text-[32px] font-extrabold text-ivory tracking-tight leading-none mb-1.5">
                     TLS 1.3
                   </div>
@@ -894,7 +899,7 @@ export default function SignIn() {
                 third-party advertising trackers.
               </p>
 
-              <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-3">
+              <div className="pt-3 border-t border-hairline flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="material-symbols-outlined text-cyan text-[18px]">
                     policy
@@ -915,8 +920,8 @@ export default function SignIn() {
         </div>
       </main>
 
-      {/* 4. Dark Editorial Footer */}
-      <footer className="relative z-10 bg-carbon/80 border-t border-white/[0.08] mt-12">
+      {/* 4. Broadsheet Editorial Footer */}
+      <footer className="relative z-10 bg-carbon/80 border-t border-hairline mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 flex flex-col items-center text-center">
           <Link
             to="/signin"
